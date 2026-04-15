@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D地球可视化系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f4b 100%);
+            overflow: hidden;
+            color: #fff;
+        }
+        
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        #webgl-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* 控制面板 */
+        .control-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 280px;
+            background: rgba(16, 24, 64, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 100;
+            border: 1px solid rgba(100, 150, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        
+        .control-panel h3 {
+            margin-bottom: 15px;
+            color: #64b5f6;
+            font-size: 16px;
+            border-bottom: 1px solid rgba(100, 150, 255, 0.3);
+            padding-bottom: 10px;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: #a0c4ff;
+        }
+        
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: rgba(100, 150, 255, 0.2);
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #64b5f6;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        .control-group .value-display {
+            text-align: right;
+            font-size: 12px;
+            color: #64b5f6;
+            margin-top: 3px;
+        }
+        
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+        
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(100, 150, 255, 0.3);
+            transition: 0.3s;
+            border-radius: 24px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: #64b5f6;
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+        
+        /* 数据面板 */
+        .data-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            width: 320px;
+            background: rgba(16, 24, 64, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 100;
+            border: 1px solid rgba(100, 150, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            display: none;
+        }
+        
+        .data-panel.active {
+            display: block;
+        }
+        
+        .data-panel h3 {
+            margin-bottom: 15px;
+            color: #64b5f6;
+            font-size: 16px;
+        }
+        
+        .data-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(100, 150, 255, 0.1);
+        }
+        
+        .data-item:last-child {
+            border-bottom: none;
+        }
+        
+        .data-label {
+            color: #a0c4ff;
+            font-size: 13px;
+        }
+        
+        .data-value {
+            color: #fff;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        /* 搜索面板 */
+        .search-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            width: 300px;
+            z-index: 100;
+        }
+        
+        .search-box {
+            position: relative;
+            background: rgba(16, 24, 64, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 25px;
+            padding: 12px 20px;
+            border: 1px solid rgba(100, 150, 255, 0.2);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .search-box input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fff;
+            font-size: 14px;
+        }
+        
+        .search-box input::placeholder {
+            color: #a0c4ff;
+        }
+        
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 10px;
+            background: rgba(16, 24, 64, 0.95);
+            border-radius: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            border: 1px solid rgba(100, 150, 255, 0.2);
+        }
+        
+        .search-results.active {
+            display: block;
+        }
+        
+        .search-result-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(100, 150, 255, 0.1);
+            transition: background 0.2s;
+        }
+        
+        .search-result-item:hover {
+            background: rgba(100, 150, 255, 0.1);
+        }
+        
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        
+        /* 图例面板 */
+        .legend-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(16, 24, 64, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 15px 20px;
+            z-index: 100;
+            border: 1px solid rgba(100, 150, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        
+        .legend-title {
+            color: #64b5f6;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+        
+        /* 提示框 */
+        .tooltip {
+            position: fixed;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            max-width: 200px;
+        }
+        
+        .tooltip.active {
+            display: block;
+        }
+        
+        /* 加载界面 */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f4b 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            transition: opacity 0.5s;
+        }
+        
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(100, 150, 255, 0.3);
+            border-top-color: #64b5f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        .loading-text {
+            margin-top: 20px;
+            color: #64b5f6;
+            font-size: 14px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* 统计信息 */
+        .stats-panel {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(16, 24, 64, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 10px 25px;
+            z-index: 100;
+            border: 1px solid rgba(100, 150, 255, 0.2);
+            display: flex;
+            gap: 30px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #64b5f6;
+        }
+        
+        .stat-label {
+            font-size: 11px;
+            color: #a0c4ff;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载界面 -->
+    <div class="loading-screen" id="loading-screen">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">正在初始化3D地球...</div>
+    </div>
+
+    <!-- WebGL画布容器 -->
+    <div id="canvas-container">
+        <canvas id="webgl-canvas"></canvas>
+    </div>
+
+    <!-- 统计信息 -->
+    <div class="stats-panel">
+        <div class="stat-item">
+            <div class="stat-value" id="fps-counter">60</div>
+            <div class="stat-label">FPS</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="marker-count">0</div>
+            <div class="stat-label">标记点</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="flight-count">0</div>
+            <div class="stat-label">飞线</div>
+        </div>
+    </div>
+
+    <!-- 搜索面板 -->
+    <div class="search-panel">
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="搜索城市或地点...">
+        </div>
+        <div class="search-results" id="search-results"></div>
+    </div>
+
+    <!-- 控制面板 -->
+    <div class="control-panel">
+        <h3>🌍 控制面板</h3>
+        
+        <div class="control-group">
+            <label>自转速度</label>
+            <input type="range" id="rotation-speed" min="0" max="100" value="10">
+            <div class="value-display" id="rotation-speed-value">10%</div>
+        </div>
+        
+        <div class="control-group toggle-switch">
+            <label>云层显示</label>
+            <label class="switch">
+                <input type="checkbox" id="cloud-toggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+        
+        <div class="control-group toggle-switch">
+            <label>大气层效果</label>
+            <label class="switch">
+                <input type="checkbox" id="atmosphere-toggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+        
+        <div class="control-group toggle-switch">
+            <label>自动旋转</label>
+            <label class="switch">
+                <input type="checkbox" id="auto-rotate-toggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+        
+        <div class="control-group">
+            <label>缩放级别</label>
+            <input type="range" id="zoom-level" min="50" max="200" value="100">
+            <div class="value-display" id="zoom-level-value">100%</div>
+        </div>
+    </div>
+
+    <!-- 数据面板 -->
+    <div class="data-panel" id="data-panel">
+        <h3>📍 位置信息</h3>
+        <div class="data-item">
+            <span class="data-label">名称</span>
+            <span class="data-value" id="data-name">-</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">经度</span>
+            <span class="data-value" id="data-lng">-</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">纬度</span>
+            <span class="data-value" id="data-lat">-</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">类型</span>
+            <span class="data-value" id="data-type">-</span>
+        </div>
+        <div class="data-item">
+            <span class="data-label">数值</span>
+            <span class="data-value" id="data-value">-</span>
+        </div>
+    </div>
+
+    <!-- 图例面板 -->
+    <div class="legend-panel">
+        <div class="legend-title">图例</div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #ff4444;"></div>
+            <span>高活跃度</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #ffaa00;"></div>
+            <span>中活跃度</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #44ff44;"></div>
+            <span>低活跃度</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #4488ff;"></div>
+            <span>飞线路径</span>
+        </div>
+    </div>
+
+    <!-- 提示框 -->
+    <div class="tooltip" id="tooltip"></div>
+
+    <!-- 主程序入口 -->
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>

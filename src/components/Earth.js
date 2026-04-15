@@ -222,6 +222,11 @@ export class Earth {
      * 渲染地球
      */
     renderEarth(viewMatrix, projectionMatrix, cameraPosition) {
+        // 禁用混合，确保地球渲染不透明
+        this.gl.disable(this.gl.BLEND);
+        this.gl.enable(this.gl.DEPTH_TEST);
+        this.gl.depthFunc(this.gl.LEQUAL);
+        
         this.earthProgram.use();
         
         const buffers = this.buffers.earth;
@@ -280,8 +285,14 @@ export class Earth {
      * 渲染大气层
      */
     renderAtmosphere(viewMatrix, projectionMatrix, cameraPosition) {
+        // 保存当前深度测试状态
+        const depthTestEnabled = this.gl.isEnabled(this.gl.DEPTH_TEST);
+        
+        // 禁用深度测试，让大气层始终渲染在最上层
+        this.gl.disable(this.gl.DEPTH_TEST);
         this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE);
+        // 使用标准混合模式避免过曝
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         
         this.atmosphereProgram.use();
         
@@ -305,7 +316,8 @@ export class Earth {
         this.atmosphereProgram.setUniformMatrix4('u_projectionMatrix', projectionMatrix);
         
         this.atmosphereProgram.setUniform('u_cameraPosition', cameraPosition);
-        this.atmosphereProgram.setUniform('u_atmosphereStrength', this.atmosphereStrength);
+        // 大幅降低大气层强度
+        this.atmosphereProgram.setUniform('u_atmosphereStrength', this.atmosphereStrength * 0.5);
         this.atmosphereProgram.setUniform('u_atmosphereColor', [0.3, 0.6, 1.0]);
         
         // 绘制
@@ -316,7 +328,10 @@ export class Earth {
         this.gl.disableVertexAttribArray(positionLoc);
         this.gl.disableVertexAttribArray(normalLoc);
         
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        // 恢复深度测试状态
+        if (depthTestEnabled) {
+            this.gl.enable(this.gl.DEPTH_TEST);
+        }
     }
 
     /**
@@ -324,6 +339,7 @@ export class Earth {
      */
     renderClouds(viewMatrix, projectionMatrix) {
         this.gl.enable(this.gl.BLEND);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         
         this.cloudProgram.use();
         

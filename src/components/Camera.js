@@ -134,7 +134,8 @@ export class Camera {
         const targetTheta = MathUtils.degToRad(-lng);
         const targetPhi = MathUtils.degToRad(90 - lat);
         
-        this.animateTo(2.5, targetTheta, targetPhi, duration);
+        // 使用更远的距离避免过曝和闪烁
+        this.animateTo(3.0, targetTheta, targetPhi, duration);
     }
 
     /**

@@ -37,12 +37,12 @@ export class MarkerSystem {
             sizes: []
         };
         
-        // Billboard顶点
+        // Billboard顶点 (position.x, position.y, texCoord.u, texCoord.v)
         this.billboardVertices = new Float32Array([
-            -0.5, -0.5, 0, 1,
-            0.5, -0.5, 1, 1,
-            0.5, 0.5, 1, 0,
-            -0.5, 0.5, 0, 0
+            -0.5, -0.5, 0.0, 1.0,  // 左下
+             0.5, -0.5, 1.0, 1.0,  // 右下
+             0.5,  0.5, 1.0, 0.0,  // 右上
+            -0.5,  0.5, 0.0, 0.0   // 左上
         ]);
         this.billboardIndices = new Uint16Array([0, 1, 2, 0, 2, 3]);
         
@@ -235,16 +235,12 @@ export class MarkerSystem {
         this.gl.enableVertexAttribArray(texCoordLoc);
         this.gl.vertexAttribPointer(texCoordLoc, 2, this.gl.FLOAT, false, 16, 8);
         
-        // 绑定实例数据
-        const instancePosLoc = this.program.getAttributeLocation('a_position'); // 需要扩展着色器支持实例化
-        
-        // 设置uniforms
+        // 设置全局uniforms
         this.program.setUniformMatrix4('u_viewMatrix', viewMatrix);
         this.program.setUniformMatrix4('u_projectionMatrix', projectionMatrix);
         this.program.setUniform('u_cameraPosition', cameraPosition);
         this.program.setUniform('u_billboardScale', 1.0);
         this.program.setUniform('u_time', performance.now() / 1000);
-        this.program.setUniform('u_selected', false);
         
         // 渲染每个标记点
         this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
@@ -252,17 +248,11 @@ export class MarkerSystem {
         this.markers.forEach(marker => {
             if (!marker.visible) return;
             
-            // 创建模型矩阵
-            const modelMatrix = new Float32Array([
-                1, 0, 0, 0,
-                0, 1, 0, 0,
-                0, 0, 1, 0,
-                marker.position[0], marker.position[1], marker.position[2], 1
-            ]);
-            
-            this.program.setUniformMatrix4('u_modelMatrix', modelMatrix);
-            this.program.setUniform('a_color', marker.color);
-            this.program.setUniform('a_size', marker.size);
+            // 设置标记点特定的uniforms
+            this.program.setUniform('u_markerPosition', [marker.position[0], marker.position[1], marker.position[2]]);
+            this.program.setUniform('u_color', marker.color);
+            this.program.setUniform('u_size', marker.size);
+            this.program.setUniform('u_selected', this.selectedMarker === marker);
             
             this.gl.drawElements(this.gl.TRIANGLES, 6, this.gl.UNSIGNED_SHORT, 0);
         });

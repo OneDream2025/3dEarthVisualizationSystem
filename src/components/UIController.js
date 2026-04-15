@@ -304,7 +304,10 @@ export class UIController {
         `;
         tooltip.classList.add('active');
         
-        // 更新位置
+        // 保存当前标记点引用用于位置更新
+        this.currentTooltipMarker = marker;
+        
+        // 立即更新位置
         this.updateTooltipPosition();
     }
 
@@ -313,17 +316,45 @@ export class UIController {
      */
     hideTooltip() {
         this.elements.tooltip.classList.remove('active');
+        this.currentTooltipMarker = null;
     }
 
     /**
      * 更新提示框位置
      */
     updateTooltipPosition() {
-        // 这里需要根据鼠标位置更新，简化处理
         const tooltip = this.elements.tooltip;
-        if (tooltip.classList.contains('active')) {
-            // 实际实现中应该跟随鼠标
+        if (!tooltip.classList.contains('active') || !this.currentTooltipMarker) return;
+        
+        // 使用鼠标位置作为提示框位置
+        if (this.lastMouseX !== undefined && this.lastMouseY !== undefined) {
+            const offsetX = 15;
+            const offsetY = 15;
+            
+            let left = this.lastMouseX + offsetX;
+            let top = this.lastMouseY + offsetY;
+            
+            // 防止提示框超出屏幕
+            const tooltipRect = tooltip.getBoundingClientRect();
+            if (left + tooltipRect.width > window.innerWidth) {
+                left = this.lastMouseX - tooltipRect.width - offsetX;
+            }
+            if (top + tooltipRect.height > window.innerHeight) {
+                top = this.lastMouseY - tooltipRect.height - offsetY;
+            }
+            
+            tooltip.style.left = left + 'px';
+            tooltip.style.top = top + 'px';
         }
+    }
+    
+    /**
+     * 更新鼠标位置
+     */
+    updateMousePosition(x, y) {
+        this.lastMouseX = x;
+        this.lastMouseY = y;
+        this.updateTooltipPosition();
     }
 
     /**

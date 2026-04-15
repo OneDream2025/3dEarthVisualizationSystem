@@ -70,33 +70,46 @@ export const earthFragmentShader = `
         // 视线方向
         vec3 viewDir = normalize(u_cameraPosition - v_worldPosition);
         
-        // 环境光
-        vec3 ambient = u_ambientLight * earthColor.rgb;
+        // 计算相机距离，用于调整光照强度
+        float cameraDistance = length(u_cameraPosition - v_worldPosition);
+        float distanceFactor = clamp((cameraDistance - 1.5) / 2.0, 0.0, 1.0);
         
-        // 漫反射
+        // 环境光 - 大幅降低基础亮度避免过曝
+        vec3 ambient = u_ambientLight * earthColor.rgb * 0.5;
+        
+        // 漫反射 - 使用更平滑的过渡，降低强度
         float diff = max(dot(normal, lightDir), 0.0);
-        vec3 diffuse = u_diffuseLight * diff * earthColor.rgb;
+        diff = smoothstep(0.0, 1.0, diff);
+        vec3 diffuse = u_diffuseLight * diff * earthColor.rgb * 0.7;
         
-        // 镜面反射
+        // 镜面反射 - 大幅降低强度，近距离时几乎禁用
         vec3 reflectDir = reflect(-lightDir, normal);
-        float spec = pow(max(dot(viewDir, reflectDir), 0.0), u_shininess);
-        vec3 specular = u_specularLight * spec;
+        float spec = pow(max(dot(viewDir, reflectDir), 0.0), u_shininess * 0.5);
+        // 近距离时大幅降低镜面反射
+        float specularIntensity = 0.15 * (0.3 + 0.7 * distanceFactor);
+        vec3 specular = u_specularLight * spec * specularIntensity;
         
-        // 夜间灯光效果
+        // 夜间灯光效果 - 降低亮度
         float nightFactor = 1.0 - diff;
-        nightFactor = smoothstep(0.0, 0.3, nightFactor);
-        vec3 nightColor = texture2D(u_nightTexture, v_texCoord).rgb * nightFactor * 2.0;
+        nightFactor = smoothstep(0.1, 0.4, nightFactor);
+        vec3 nightColor = texture2D(u_nightTexture, v_texCoord).rgb * nightFactor * 0.8;
         
-        // 组合颜色
+        // 组合颜色 - 使用clamp防止过曝
         vec3 finalColor = ambient + diffuse + specular + nightColor;
+        finalColor = clamp(finalColor, 0.0, 1.0);
         
-        // 大气层效果（边缘光）
+        // 大气层效果（边缘光）- 根据距离调整强度，大幅降低
         if (u_showAtmosphere) {
             float fresnel = 1.0 - max(dot(normal, viewDir), 0.0);
-            fresnel = pow(fresnel, 2.0);
-            vec3 atmosphereColor = vec3(0.3, 0.6, 1.0) * fresnel * u_atmosphereStrength;
+            fresnel = pow(fresnel, 3.0);
+            // 近距离时大幅降低大气层强度
+            float atmosphereIntensity = u_atmosphereStrength * (0.1 + 0.9 * distanceFactor);
+            vec3 atmosphereColor = vec3(0.3, 0.6, 1.0) * fresnel * atmosphereIntensity * 0.3;
             finalColor += atmosphereColor;
         }
+        
+        // 最终颜色再次clamp确保不会过曝
+        finalColor = clamp(finalColor, 0.0, 1.0);
         
         gl_FragColor = vec4(finalColor, 1.0);
     }
@@ -136,14 +149,32 @@ export const atmosphereFragmentShader = `
     
     void main() {
         vec3 viewDir = normalize(u_cameraPosition - v_worldPosition);
-        float fresnel = 1.0 - max(dot(normalize(v_normal), viewDir), 0.0);
-        // 使用更柔和的幂次，让光晕更平缓
-        fresnel = pow(fresnel, 1.5);
+        vec3 normal = normalize(v_normal);
         
-        // 降低最大透明度，让光晕更柔和
-        float alpha = fresnel * u_atmosphereStrength * 0.4;
+        // 计算相机距离
+        float cameraDistance = length(u_cameraPosition - v_worldPosition);
+        // 近距离时几乎禁用大气层效果
+        float distanceFactor = clamp((cameraDistance - 2.0) / 2.0, 0.0, 1.0);
+        
+        // 如果距离太近，直接丢弃片段
+        if (cameraDistance < 2.0) {
+            discard;
+        }
+        
+        // 计算Fresnel效果
+        float fresnel = 1.0 - max(dot(normal, viewDir), 0.0);
+        // 使用更柔和的幂次，让光晕更平缓
+        fresnel = pow(fresnel, 3.0);
+        
+        // 根据距离调整大气层强度
+        float adjustedStrength = u_atmosphereStrength * distanceFactor * 0.5;
+        
+        // 大幅降低透明度
+        float alpha = fresnel * adjustedStrength * 0.2;
+        alpha = clamp(alpha, 0.0, 0.25);
+        
         // 使用更柔和的颜色混合
-        vec3 color = u_atmosphereColor * fresnel * 0.6;
+        vec3 color = u_atmosphereColor * fresnel * 0.3;
         
         gl_FragColor = vec4(color, alpha);
     }

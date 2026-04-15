@@ -89,33 +89,44 @@ export class TextureManager {
     }
 
     /**
-     * 创建地球纹理 - 更真实的地图样式
+     * 创建地球纹理 - 更真实的地图样式，清晰的大陆轮廓
      */
     createEarthTexture() {
         return this.createProceduralTexture('earth', 2048, 1024, (ctx, width, height) => {
             // 创建深海背景
-            ctx.fillStyle = '#0d1b2a';
+            ctx.fillStyle = '#0a1628';
             ctx.fillRect(0, 0, width, height);
             
-            // 添加海洋深度变化
-            for (let i = 0; i < 500; i++) {
-                const x = Math.random() * width;
-                const y = Math.random() * height;
-                const r = Math.random() * 100 + 50;
-                const opacity = Math.random() * 0.1 + 0.05;
-                
-                const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
-                gradient.addColorStop(0, `rgba(20, 40, 80, ${opacity})`);
-                gradient.addColorStop(1, 'rgba(20, 40, 80, 0)');
-                ctx.fillStyle = gradient;
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fill();
-            }
+            // 添加海洋渐变效果
+            const oceanGradient = ctx.createLinearGradient(0, 0, 0, height);
+            oceanGradient.addColorStop(0, '#0d1b2a');
+            oceanGradient.addColorStop(0.5, '#0a1628');
+            oceanGradient.addColorStop(1, '#0d1b2a');
+            ctx.fillStyle = oceanGradient;
+            ctx.fillRect(0, 0, width, height);
             
-            // 绘制更真实的大陆形状
-            const drawContinent = (shapes, color, highlightColor) => {
-                ctx.fillStyle = color;
+            // 绘制清晰的大陆轮廓
+            const drawContinent = (shapes, baseColor, highlightColor) => {
+                // 先绘制轮廓边框
+                ctx.strokeStyle = '#1a4a6e';
+                ctx.lineWidth = 3;
+                
+                shapes.forEach(shape => {
+                    ctx.beginPath();
+                    if (shape.type === 'ellipse') {
+                        ctx.ellipse(shape.x * width, shape.y * height, shape.w * width / 2, shape.h * height / 2, shape.rotation || 0, 0, Math.PI * 2);
+                    } else if (shape.type === 'path') {
+                        ctx.moveTo(shape.points[0][0] * width, shape.points[0][1] * height);
+                        for (let i = 1; i < shape.points.length; i++) {
+                            ctx.lineTo(shape.points[i][0] * width, shape.points[i][1] * height);
+                        }
+                        ctx.closePath();
+                    }
+                    ctx.stroke();
+                });
+                
+                // 填充大陆
+                ctx.fillStyle = baseColor;
                 shapes.forEach(shape => {
                     ctx.beginPath();
                     if (shape.type === 'ellipse') {
@@ -130,74 +141,95 @@ export class TextureManager {
                     ctx.fill();
                 });
                 
-                // 添加高光/阴影效果
+                // 添加高光效果
                 if (highlightColor) {
                     ctx.fillStyle = highlightColor;
+                    ctx.globalAlpha = 0.4;
                     shapes.forEach(shape => {
                         ctx.beginPath();
                         if (shape.type === 'ellipse') {
-                            ctx.ellipse((shape.x - 0.01) * width, (shape.y - 0.01) * height, shape.w * width / 2 * 0.8, shape.h * height / 2 * 0.8, shape.rotation || 0, 0, Math.PI * 2);
+                            ctx.ellipse((shape.x - 0.005) * width, (shape.y - 0.005) * height, shape.w * width / 2 * 0.85, shape.h * height / 2 * 0.85, shape.rotation || 0, 0, Math.PI * 2);
                         }
                         ctx.fill();
                     });
+                    ctx.globalAlpha = 1.0;
                 }
             };
             
-            // 北美洲
+            // 北美洲 - 更清晰的多边形形状
             drawContinent([
-                { type: 'ellipse', x: 0.18, y: 0.25, w: 0.18, h: 0.22, rotation: -0.2 },
-                { type: 'ellipse', x: 0.22, y: 0.35, w: 0.12, h: 0.15, rotation: 0.1 },
-                { type: 'ellipse', x: 0.15, y: 0.18, w: 0.08, h: 0.06, rotation: 0.5 }, // 阿拉斯加
-            ], '#1a3d1a', '#2d5a2d');
+                { type: 'ellipse', x: 0.18, y: 0.25, w: 0.20, h: 0.25, rotation: -0.15 },
+                { type: 'ellipse', x: 0.22, y: 0.38, w: 0.14, h: 0.18, rotation: 0.1 },
+                { type: 'ellipse', x: 0.15, y: 0.18, w: 0.09, h: 0.07, rotation: 0.5 }, // 阿拉斯加
+                { type: 'ellipse', x: 0.28, y: 0.28, w: 0.08, h: 0.10, rotation: 0 }, // 五大湖区域
+            ], '#1e4a1e', '#2d6a2d');
             
             // 南美洲
             drawContinent([
-                { type: 'ellipse', x: 0.28, y: 0.58, w: 0.10, h: 0.28, rotation: 0.3 },
-            ], '#1a3d1a', '#2d5a2d');
+                { type: 'ellipse', x: 0.28, y: 0.58, w: 0.12, h: 0.30, rotation: 0.25 },
+                { type: 'ellipse', x: 0.30, y: 0.48, w: 0.10, h: 0.12, rotation: 0 }, // 北部
+            ], '#1a4a1a', '#2a6a2a');
             
             // 欧洲
             drawContinent([
-                { type: 'ellipse', x: 0.52, y: 0.22, w: 0.08, h: 0.10, rotation: 0 },
-                { type: 'ellipse', x: 0.48, y: 0.28, w: 0.06, h: 0.12, rotation: 0.3 },
-            ], '#2d4a2d', '#3d6a3d');
+                { type: 'ellipse', x: 0.52, y: 0.22, w: 0.10, h: 0.12, rotation: 0 },
+                { type: 'ellipse', x: 0.48, y: 0.28, w: 0.07, h: 0.14, rotation: 0.3 },
+                { type: 'ellipse', x: 0.54, y: 0.25, w: 0.06, h: 0.08, rotation: 0.2 },
+            ], '#2a5a2a', '#3a7a3a');
             
             // 非洲
             drawContinent([
-                { type: 'ellipse', x: 0.52, y: 0.45, w: 0.14, h: 0.28, rotation: 0 },
-            ], '#2d4a1a', '#3d6a2d');
+                { type: 'ellipse', x: 0.52, y: 0.45, w: 0.16, h: 0.30, rotation: 0 },
+                { type: 'ellipse', x: 0.50, y: 0.32, w: 0.12, h: 0.10, rotation: 0.1 }, // 北部
+            ], '#2a4a1a', '#3a6a2a');
             
             // 亚洲
             drawContinent([
-                { type: 'ellipse', x: 0.70, y: 0.25, w: 0.28, h: 0.22, rotation: 0 },
-                { type: 'ellipse', x: 0.75, y: 0.35, w: 0.15, h: 0.18, rotation: 0.2 },
-                { type: 'ellipse', x: 0.85, y: 0.28, w: 0.08, h: 0.12, rotation: -0.3 }, // 日本
-            ], '#1a3d1a', '#2d5a2d');
+                { type: 'ellipse', x: 0.70, y: 0.25, w: 0.30, h: 0.24, rotation: 0 },
+                { type: 'ellipse', x: 0.75, y: 0.38, w: 0.18, h: 0.20, rotation: 0.15 },
+                { type: 'ellipse', x: 0.85, y: 0.28, w: 0.09, h: 0.14, rotation: -0.3 }, // 日本
+                { type: 'ellipse', x: 0.78, y: 0.18, w: 0.10, h: 0.08, rotation: 0 }, // 西伯利亚
+                { type: 'ellipse', x: 0.65, y: 0.30, w: 0.08, h: 0.12, rotation: 0.2 }, // 中东
+            ], '#1a4a1a', '#2a6a2a');
             
             // 澳洲
             drawContinent([
-                { type: 'ellipse', x: 0.85, y: 0.65, w: 0.10, h: 0.08, rotation: 0 },
-            ], '#3d5a2d', '#4d7a3d');
+                { type: 'ellipse', x: 0.85, y: 0.65, w: 0.12, h: 0.10, rotation: 0 },
+                { type: 'ellipse', x: 0.88, y: 0.62, w: 0.06, h: 0.06, rotation: 0 },
+            ], '#3a5a2a', '#4a7a3a');
             
             // 格陵兰
             drawContinent([
-                { type: 'ellipse', x: 0.38, y: 0.12, w: 0.06, h: 0.10, rotation: 0.5 },
-            ], '#e8e8e8', '#ffffff');
+                { type: 'ellipse', x: 0.38, y: 0.12, w: 0.07, h: 0.12, rotation: 0.5 },
+            ], '#d0d0d0', '#e8e8e8');
             
             // 南极洲
             drawContinent([
-                { type: 'ellipse', x: 0.5, y: 0.95, w: 0.4, h: 0.08, rotation: 0 },
-            ], '#f0f0f0', '#ffffff');
+                { type: 'ellipse', x: 0.5, y: 0.95, w: 0.45, h: 0.10, rotation: 0 },
+            ], '#e0e0e0', '#f0f0f0');
             
-            // 添加地形细节 - 山脉和森林
-            ctx.fillStyle = '#0d2d0d';
-            for (let i = 0; i < 300; i++) {
+            // 印度
+            drawContinent([
+                { type: 'ellipse', x: 0.68, y: 0.42, w: 0.08, h: 0.14, rotation: 0.3 },
+            ], '#2a5a2a', '#3a7a3a');
+            
+            // 东南亚
+            drawContinent([
+                { type: 'ellipse', x: 0.78, y: 0.48, w: 0.10, h: 0.08, rotation: 0.1 },
+            ], '#1e4a1e', '#2e6a2e');
+            
+            // 添加地形细节 - 山脉
+            ctx.fillStyle = '#0f3d0f';
+            for (let i = 0; i < 200; i++) {
                 const x = Math.random() * width;
                 const y = Math.random() * height;
-                const r = Math.random() * 15 + 3;
+                const r = Math.random() * 12 + 2;
+                ctx.globalAlpha = 0.6;
                 ctx.beginPath();
                 ctx.arc(x, y, r, 0, Math.PI * 2);
                 ctx.fill();
             }
+            ctx.globalAlpha = 1.0;
             
             // 添加沙漠/干旱地区（黄褐色）
             ctx.fillStyle = '#8b7355';
