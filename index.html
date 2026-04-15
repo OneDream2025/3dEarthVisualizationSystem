@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D地球可视化系统</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <div id="app">
+        <canvas id="earth-canvas"></canvas>
+        
+        <div id="control-panel" class="panel">
+            <h3>控制面板</h3>
+            <div class="control-group">
+                <label>旋转速度</label>
+                <input type="range" id="rotation-speed" min="0" max="100" value="20">
+                <span id="rotation-speed-value">0.2</span>
+            </div>
+            <div class="control-group">
+                <label>云层显示</label>
+                <input type="checkbox" id="clouds-toggle" checked>
+            </div>
+            <div class="control-group">
+                <label>大气效果</label>
+                <input type="checkbox" id="atmosphere-toggle" checked>
+            </div>
+            <div class="control-group">
+                <label>自动旋转</label>
+                <input type="checkbox" id="auto-rotate-toggle" checked>
+            </div>
+        </div>
+
+        <div id="data-panel" class="panel hidden">
+            <h3>数据信息</h3>
+            <div id="marker-info">
+                <p>名称: <span id="marker-name">-</span></p>
+                <p>经度: <span id="marker-lng">-</span></p>
+                <p>纬度: <span id="marker-lat">-</span></p>
+                <p>描述: <span id="marker-desc">-</span></p>
+            </div>
+        </div>
+
+        <div id="legend-panel" class="panel">
+            <h3>图例</h3>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #ff4444;"></span>
+                <span>高密度区域</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #ffaa00;"></span>
+                <span>中密度区域</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #44ff44;"></span>
+                <span>低密度区域</span>
+            </div>
+        </div>
+
+        <div id="search-panel" class="panel">
+            <h3>位置搜索</h3>
+            <div class="search-group">
+                <input type="text" id="search-input" placeholder="输入城市名称...">
+                <button id="search-btn">搜索</button>
+            </div>
+            <div id="search-results"></div>
+        </div>
+
+        <div id="tooltip" class="hidden"></div>
+
+        <div id="loading">
+            <div class="spinner"></div>
+            <p>加载中...</p>
+        </div>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+</body>
+</html>
