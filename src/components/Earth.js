@@ -204,24 +204,36 @@ export class Earth {
         // 计算法线矩阵
         this.normalMatrix = this.modelMatrix.clone().invert().transpose();
         
-        // 渲染地球
+        // 确保深度写入启用，混合禁用
+        this.gl.depthMask(true);
+        this.gl.disable(this.gl.BLEND);
+        this.gl.enable(this.gl.DEPTH_TEST);
+        this.gl.depthFunc(this.gl.LEQUAL);
+        this.gl.enable(this.gl.CULL_FACE);
+        this.gl.cullFace(this.gl.BACK);
+        
+        // 只渲染地球本体，暂时禁用云层和大气层验证问题根源
         this.renderEarth(viewMatrix, projectionMatrix, cameraPosition);
         
-        // 渲染大气层
-        if (this.showAtmosphere) {
-            this.renderAtmosphere(viewMatrix, projectionMatrix, cameraPosition);
-        }
-        
-        // 渲染云层
-        if (this.showClouds) {
-            this.renderClouds(viewMatrix, projectionMatrix);
-        }
+        // 暂时完全禁用云层和大气层
+        // if (this.showClouds) {
+        //     this.renderClouds(viewMatrix, projectionMatrix);
+        // }
+        // if (this.showAtmosphere) {
+        //     this.renderAtmosphere(viewMatrix, projectionMatrix, cameraPosition);
+        // }
     }
 
     /**
      * 渲染地球
      */
     renderEarth(viewMatrix, projectionMatrix, cameraPosition) {
+        // 地球是不透明物体，确保深度写入启用
+        this.gl.depthMask(true);
+        this.gl.disable(this.gl.BLEND);
+        this.gl.enable(this.gl.CULL_FACE);
+        this.gl.cullFace(this.gl.BACK);
+        
         this.earthProgram.use();
         
         const buffers = this.buffers.earth;
@@ -252,12 +264,12 @@ export class Earth {
         
         this.earthProgram.setUniform('u_cameraPosition', cameraPosition);
         this.earthProgram.setUniform('u_lightDirection', [1, 0.5, 1]);
-        this.earthProgram.setUniform('u_ambientLight', [0.1, 0.1, 0.15]);
-        this.earthProgram.setUniform('u_diffuseLight', [1.0, 1.0, 0.9]);
-        this.earthProgram.setUniform('u_specularLight', [0.3, 0.3, 0.3]);
-        this.earthProgram.setUniform('u_shininess', 32.0);
-        this.earthProgram.setUniform('u_showAtmosphere', this.showAtmosphere);
-        this.earthProgram.setUniform('u_atmosphereStrength', this.atmosphereStrength * 0.3);
+        this.earthProgram.setUniform('u_ambientLight', [0.08, 0.08, 0.12]);
+        this.earthProgram.setUniform('u_diffuseLight', [0.5, 0.5, 0.45]);
+        this.earthProgram.setUniform('u_specularLight', [0.05, 0.05, 0.05]);
+        this.earthProgram.setUniform('u_shininess', 8.0);
+        this.earthProgram.setUniform('u_showAtmosphere', false);
+        this.earthProgram.setUniform('u_atmosphereStrength', 0.0);
         
         // 绑定纹理
         this.textureManager.bindTexture('earth', 0);
@@ -280,68 +292,70 @@ export class Earth {
      * 渲染大气层
      */
     renderAtmosphere(viewMatrix, projectionMatrix, cameraPosition) {
+        // 大气层是半透明的，禁用深度写入但保留深度测试
+        this.gl.depthMask(false);
         this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.disable(this.gl.CULL_FACE);
         
         this.atmosphereProgram.use();
         
         const buffers = this.buffers.atmosphere;
         
-        // 绑定位置属性
         const positionLoc = this.atmosphereProgram.getAttributeLocation('a_position');
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffers.position);
         this.gl.enableVertexAttribArray(positionLoc);
         this.gl.vertexAttribPointer(positionLoc, 3, this.gl.FLOAT, false, 0, 0);
         
-        // 绑定法线属性
         const normalLoc = this.atmosphereProgram.getAttributeLocation('a_normal');
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffers.normal);
         this.gl.enableVertexAttribArray(normalLoc);
         this.gl.vertexAttribPointer(normalLoc, 3, this.gl.FLOAT, false, 0, 0);
         
-        // 设置uniforms
         this.atmosphereProgram.setUniformMatrix4('u_modelMatrix', this.modelMatrix.getElements());
         this.atmosphereProgram.setUniformMatrix4('u_viewMatrix', viewMatrix);
         this.atmosphereProgram.setUniformMatrix4('u_projectionMatrix', projectionMatrix);
         
         this.atmosphereProgram.setUniform('u_cameraPosition', cameraPosition);
-        this.atmosphereProgram.setUniform('u_atmosphereStrength', this.atmosphereStrength);
-        this.atmosphereProgram.setUniform('u_atmosphereColor', [0.3, 0.6, 1.0]);
+        this.atmosphereProgram.setUniform('u_atmosphereStrength', this.atmosphereStrength * 0.15);
+        this.atmosphereProgram.setUniform('u_atmosphereColor', [0.2, 0.35, 0.7]);
         
-        // 绘制
         this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, buffers.index);
         this.gl.drawElements(this.gl.TRIANGLES, buffers.indexCount, this.gl.UNSIGNED_SHORT, 0);
         
-        // 清理
         this.gl.disableVertexAttribArray(positionLoc);
         this.gl.disableVertexAttribArray(normalLoc);
         
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        // 恢复状态
+        this.gl.depthMask(true);
+        this.gl.enable(this.gl.CULL_FACE);
     }
 
     /**
      * 渲染云层
      */
     renderClouds(viewMatrix, projectionMatrix) {
+        // 云层是半透明的
+        this.gl.depthMask(false);
         this.gl.enable(this.gl.BLEND);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.enable(this.gl.CULL_FACE);
+        this.gl.cullFace(this.gl.BACK);
         
         this.cloudProgram.use();
         
         const buffers = this.buffers.cloud;
         
-        // 绑定位置属性
         const positionLoc = this.cloudProgram.getAttributeLocation('a_position');
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffers.position);
         this.gl.enableVertexAttribArray(positionLoc);
         this.gl.vertexAttribPointer(positionLoc, 3, this.gl.FLOAT, false, 0, 0);
         
-        // 绑定纹理坐标属性
         const texCoordLoc = this.cloudProgram.getAttributeLocation('a_texCoord');
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffers.texCoord);
         this.gl.enableVertexAttribArray(texCoordLoc);
         this.gl.vertexAttribPointer(texCoordLoc, 2, this.gl.FLOAT, false, 0, 0);
         
-        // 设置uniforms
         const cloudMatrix = new Matrix4().identity().rotateY(this.cloudRotation);
         this.cloudProgram.setUniformMatrix4('u_modelMatrix', cloudMatrix.getElements());
         this.cloudProgram.setUniformMatrix4('u_viewMatrix', viewMatrix);
@@ -349,19 +363,19 @@ export class Earth {
         
         this.cloudProgram.setUniform('u_time', performance.now() / 1000);
         this.cloudProgram.setUniform('u_rotationSpeed', this.cloudRotationSpeed);
-        this.cloudProgram.setUniform('u_cloudOpacity', this.cloudOpacity);
+        this.cloudProgram.setUniform('u_cloudOpacity', this.cloudOpacity * 0.35);
         
-        // 绑定纹理
         this.textureManager.bindTexture('cloud', 0);
         this.cloudProgram.setUniformTexture('u_cloudTexture', 0);
         
-        // 绘制
         this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, buffers.index);
         this.gl.drawElements(this.gl.TRIANGLES, buffers.indexCount, this.gl.UNSIGNED_SHORT, 0);
         
-        // 清理
         this.gl.disableVertexAttribArray(positionLoc);
         this.gl.disableVertexAttribArray(texCoordLoc);
+        
+        // 恢复深度写入
+        this.gl.depthMask(true);
     }
 
     /**
@@ -370,37 +384,35 @@ export class Earth {
     renderGlobeLines(viewMatrix, projectionMatrix) {
         if (!this.showGlobeLines) return;
 
+        this.gl.depthMask(false);
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
-        // 启用深度测试但允许线条在地球表面之上
-        this.gl.depthFunc(this.gl.LEQUAL);
 
         this.globeProgram.use();
 
         const buffers = this.buffers.globe;
 
-        // 绑定位置属性
         const positionLoc = this.globeProgram.getAttributeLocation('a_position');
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, buffers.position);
         this.gl.enableVertexAttribArray(positionLoc);
         this.gl.vertexAttribPointer(positionLoc, 3, this.gl.FLOAT, false, 0, 0);
 
-        // 设置uniforms
         this.globeProgram.setUniformMatrix4('u_modelMatrix', this.modelMatrix.getElements());
         this.globeProgram.setUniformMatrix4('u_viewMatrix', viewMatrix);
         this.globeProgram.setUniformMatrix4('u_projectionMatrix', projectionMatrix);
 
         this.globeProgram.setUniform('u_lineColor', this.globeLineColor);
-        this.globeProgram.setUniform('u_lineWidth', this.globeLineWidth);
-        this.globeProgram.setUniform('u_opacity', this.globeLineOpacity);
+        this.globeProgram.setUniform('u_lineWidth', this.globeLineWidth * 0.5);
+        this.globeProgram.setUniform('u_opacity', this.globeLineOpacity * 0.3);
 
-        // 绘制
         this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, buffers.index);
         this.gl.drawElements(this.gl.TRIANGLES, buffers.indexCount, this.gl.UNSIGNED_SHORT, 0);
 
-        // 清理
         this.gl.disableVertexAttribArray(positionLoc);
-        this.gl.depthFunc(this.gl.LESS);
+        
+        // 恢复状态
+        this.gl.disable(this.gl.BLEND);
+        this.gl.depthMask(true);
     }
 
     /**

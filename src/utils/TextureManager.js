@@ -89,143 +89,162 @@ export class TextureManager {
     }
 
     /**
-     * 创建地球纹理 - 更真实的地图样式
+     * 创建地球纹理 - 高清晰度大陆轮廓
      */
     createEarthTexture() {
         return this.createProceduralTexture('earth', 2048, 1024, (ctx, width, height) => {
-            // 创建深海背景
-            ctx.fillStyle = '#0d1b2a';
+            // 创建深海背景渐变
+            const oceanGradient = ctx.createLinearGradient(0, 0, 0, height);
+            oceanGradient.addColorStop(0, '#0a1628');
+            oceanGradient.addColorStop(0.5, '#0d1f35');
+            oceanGradient.addColorStop(1, '#0a1628');
+            ctx.fillStyle = oceanGradient;
             ctx.fillRect(0, 0, width, height);
             
-            // 添加海洋深度变化
-            for (let i = 0; i < 500; i++) {
+            // 添加海洋纹理
+            for (let i = 0; i < 200; i++) {
                 const x = Math.random() * width;
                 const y = Math.random() * height;
-                const r = Math.random() * 100 + 50;
-                const opacity = Math.random() * 0.1 + 0.05;
+                const r = Math.random() * 80 + 40;
+                const opacity = Math.random() * 0.08 + 0.02;
                 
                 const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
-                gradient.addColorStop(0, `rgba(20, 40, 80, ${opacity})`);
-                gradient.addColorStop(1, 'rgba(20, 40, 80, 0)');
+                gradient.addColorStop(0, `rgba(30, 60, 100, ${opacity})`);
+                gradient.addColorStop(1, 'rgba(30, 60, 100, 0)');
                 ctx.fillStyle = gradient;
                 ctx.beginPath();
                 ctx.arc(x, y, r, 0, Math.PI * 2);
                 ctx.fill();
             }
             
-            // 绘制更真实的大陆形状
-            const drawContinent = (shapes, color, highlightColor) => {
-                ctx.fillStyle = color;
-                shapes.forEach(shape => {
-                    ctx.beginPath();
-                    if (shape.type === 'ellipse') {
-                        ctx.ellipse(shape.x * width, shape.y * height, shape.w * width / 2, shape.h * height / 2, shape.rotation || 0, 0, Math.PI * 2);
-                    } else if (shape.type === 'path') {
-                        ctx.moveTo(shape.points[0][0] * width, shape.points[0][1] * height);
-                        for (let i = 1; i < shape.points.length; i++) {
-                            ctx.lineTo(shape.points[i][0] * width, shape.points[i][1] * height);
-                        }
-                        ctx.closePath();
-                    }
-                    ctx.fill();
-                });
+            const drawContinentPath = (points, baseColor, borderColor = null) => {
+                ctx.beginPath();
+                ctx.moveTo(points[0][0] * width, points[0][1] * height);
+                for (let i = 1; i < points.length; i++) {
+                    ctx.lineTo(points[i][0] * width, points[i][1] * height);
+                }
+                ctx.closePath();
                 
-                // 添加高光/阴影效果
-                if (highlightColor) {
-                    ctx.fillStyle = highlightColor;
-                    shapes.forEach(shape => {
-                        ctx.beginPath();
-                        if (shape.type === 'ellipse') {
-                            ctx.ellipse((shape.x - 0.01) * width, (shape.y - 0.01) * height, shape.w * width / 2 * 0.8, shape.h * height / 2 * 0.8, shape.rotation || 0, 0, Math.PI * 2);
-                        }
-                        ctx.fill();
-                    });
+                // 填充大陆
+                ctx.fillStyle = baseColor;
+                ctx.fill();
+                
+                // 绘制清晰边界
+                if (borderColor) {
+                    ctx.strokeStyle = borderColor;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
                 }
             };
             
-            // 北美洲
-            drawContinent([
-                { type: 'ellipse', x: 0.18, y: 0.25, w: 0.18, h: 0.22, rotation: -0.2 },
-                { type: 'ellipse', x: 0.22, y: 0.35, w: 0.12, h: 0.15, rotation: 0.1 },
-                { type: 'ellipse', x: 0.15, y: 0.18, w: 0.08, h: 0.06, rotation: 0.5 }, // 阿拉斯加
-            ], '#1a3d1a', '#2d5a2d');
+            const northAmerica = [
+                [0.05, 0.20], [0.08, 0.12], [0.15, 0.08], [0.22, 0.10],
+                [0.28, 0.15], [0.32, 0.22], [0.34, 0.28], [0.35, 0.35],
+                [0.33, 0.42], [0.28, 0.45], [0.22, 0.42], [0.18, 0.38],
+                [0.12, 0.40], [0.08, 0.35], [0.06, 0.28], [0.05, 0.22]
+            ];
+            drawContinentPath(northAmerica, '#2d5a3d', '#1a3d2a');
             
             // 南美洲
-            drawContinent([
-                { type: 'ellipse', x: 0.28, y: 0.58, w: 0.10, h: 0.28, rotation: 0.3 },
-            ], '#1a3d1a', '#2d5a2d');
+            const southAmerica = [
+                [0.22, 0.48], [0.25, 0.45], [0.30, 0.46], [0.35, 0.50],
+                [0.36, 0.58], [0.35, 0.68], [0.33, 0.78], [0.30, 0.85],
+                [0.27, 0.82], [0.24, 0.75], [0.22, 0.68], [0.21, 0.60],
+                [0.21, 0.52]
+            ];
+            drawContinentPath(southAmerica, '#3d6a4d', '#2d5a3d');
             
             // 欧洲
-            drawContinent([
-                { type: 'ellipse', x: 0.52, y: 0.22, w: 0.08, h: 0.10, rotation: 0 },
-                { type: 'ellipse', x: 0.48, y: 0.28, w: 0.06, h: 0.12, rotation: 0.3 },
-            ], '#2d4a2d', '#3d6a3d');
+            const europe = [
+                [0.45, 0.18], [0.48, 0.15], [0.52, 0.16], [0.55, 0.18],
+                [0.56, 0.22], [0.55, 0.28], [0.52, 0.32], [0.48, 0.33],
+                [0.45, 0.30], [0.44, 0.25], [0.45, 0.20]
+            ];
+            drawContinentPath(europe, '#4d7a5d', '#3d6a4d');
             
             // 非洲
-            drawContinent([
-                { type: 'ellipse', x: 0.52, y: 0.45, w: 0.14, h: 0.28, rotation: 0 },
-            ], '#2d4a1a', '#3d6a2d');
+            const africa = [
+                [0.46, 0.32], [0.50, 0.30], [0.55, 0.32], [0.58, 0.38],
+                [0.59, 0.45], [0.58, 0.55], [0.56, 0.65], [0.52, 0.70],
+                [0.48, 0.68], [0.45, 0.60], [0.44, 0.50], [0.45, 0.40],
+                [0.46, 0.35]
+            ];
+            drawContinentPath(africa, '#5a7a3d', '#4a6a2d');
             
-            // 亚洲
-            drawContinent([
-                { type: 'ellipse', x: 0.70, y: 0.25, w: 0.28, h: 0.22, rotation: 0 },
-                { type: 'ellipse', x: 0.75, y: 0.35, w: 0.15, h: 0.18, rotation: 0.2 },
-                { type: 'ellipse', x: 0.85, y: 0.28, w: 0.08, h: 0.12, rotation: -0.3 }, // 日本
-            ], '#1a3d1a', '#2d5a2d');
+            // 亚洲主体
+            const asia = [
+                [0.55, 0.15], [0.60, 0.12], [0.70, 0.10], [0.80, 0.12],
+                [0.88, 0.18], [0.92, 0.25], [0.90, 0.35], [0.85, 0.42],
+                [0.78, 0.45], [0.70, 0.45], [0.62, 0.42], [0.58, 0.35],
+                [0.56, 0.28], [0.55, 0.20]
+            ];
+            drawContinentPath(asia, '#2d6a4d', '#1d5a3d');
             
-            // 澳洲
-            drawContinent([
-                { type: 'ellipse', x: 0.85, y: 0.65, w: 0.10, h: 0.08, rotation: 0 },
-            ], '#3d5a2d', '#4d7a3d');
+            // 阿拉伯半岛
+            const arabia = [
+                [0.58, 0.35], [0.62, 0.33], [0.66, 0.36], [0.68, 0.42],
+                [0.65, 0.46], [0.61, 0.45], [0.58, 0.42]
+            ];
+            drawContinentPath(arabia, '#8b7355', '#7a6244');
+            
+            // 印度
+            const india = [
+                [0.66, 0.35], [0.70, 0.34], [0.73, 0.38], [0.72, 0.45],
+                [0.68, 0.48], [0.65, 0.46], [0.65, 0.40]
+            ];
+            drawContinentPath(india, '#4d7a4d', '#3d6a3d');
+            
+            // 东南亚
+            const southeastAsia = [
+                [0.72, 0.38], [0.76, 0.36], [0.80, 0.40], [0.82, 0.46],
+                [0.78, 0.48], [0.74, 0.46], [0.72, 0.42]
+            ];
+            drawContinentPath(southeastAsia, '#3d7a5d', '#2d6a4d');
+            
+            // 澳大利亚
+            const australia = [
+                [0.78, 0.60], [0.82, 0.58], [0.88, 0.60], [0.90, 0.65],
+                [0.88, 0.72], [0.83, 0.75], [0.78, 0.73], [0.76, 0.68],
+                [0.77, 0.63]
+            ];
+            drawContinentPath(australia, '#6a8a5d', '#5a7a4d');
             
             // 格陵兰
-            drawContinent([
-                { type: 'ellipse', x: 0.38, y: 0.12, w: 0.06, h: 0.10, rotation: 0.5 },
-            ], '#e8e8e8', '#ffffff');
+            const greenland = [
+                [0.32, 0.08], [0.36, 0.06], [0.40, 0.08], [0.42, 0.12],
+                [0.40, 0.16], [0.36, 0.18], [0.33, 0.16], [0.32, 0.12]
+            ];
+            drawContinentPath(greenland, '#e0e8f0', '#c0d0e0');
             
             // 南极洲
-            drawContinent([
-                { type: 'ellipse', x: 0.5, y: 0.95, w: 0.4, h: 0.08, rotation: 0 },
-            ], '#f0f0f0', '#ffffff');
+            ctx.fillStyle = '#e8f0f8';
+            ctx.fillRect(0, height * 0.90, width, height * 0.10);
             
-            // 添加地形细节 - 山脉和森林
-            ctx.fillStyle = '#0d2d0d';
-            for (let i = 0; i < 300; i++) {
-                const x = Math.random() * width;
-                const y = Math.random() * height;
-                const r = Math.random() * 15 + 3;
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fill();
-            }
+            // 添加清晰的国界线/大陆边缘高亮
+            ctx.strokeStyle = 'rgba(100, 180, 255, 0.15)';
+            ctx.lineWidth = 1;
             
-            // 添加沙漠/干旱地区（黄褐色）
-            ctx.fillStyle = '#8b7355';
-            for (let i = 0; i < 50; i++) {
-                const x = Math.random() * width;
-                const y = Math.random() * height;
-                const r = Math.random() * 30 + 10;
-                ctx.globalAlpha = 0.3;
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1;
-            
-            // 添加海岸线效果
-            ctx.strokeStyle = '#4a7c9b';
-            ctx.lineWidth = 2;
+            // 添加地形细节
+            ctx.fillStyle = 'rgba(0, 50, 0, 0.3)';
             for (let i = 0; i < 100; i++) {
                 const x = Math.random() * width;
                 const y = Math.random() * height;
-                const length = Math.random() * 50 + 20;
-                ctx.globalAlpha = 0.3;
+                const r = Math.random() * 10 + 2;
                 ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.lineTo(x + length, y);
-                ctx.stroke();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
             }
-            ctx.globalAlpha = 1;
+            
+            // 添加沙漠纹理（撒哈拉等）
+            ctx.fillStyle = 'rgba(180, 150, 100, 0.6)';
+            ctx.beginPath();
+            ctx.ellipse(0.52 * width, 0.40 * height, 0.06 * width, 0.04 * height, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(160, 130, 80, 0.4)';
+            ctx.beginPath();
+            ctx.ellipse(0.64 * width, 0.39 * height, 0.03 * width, 0.02 * height, 0, 0, Math.PI * 2);
+            ctx.fill();
         });
     }
 

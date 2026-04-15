@@ -63,12 +63,16 @@ export class InteractionController {
         this.lastMouseX = event.clientX;
         this.lastMouseY = event.clientY;
         
+        const rect = this.canvas.getBoundingClientRect();
+        const mouseX = event.clientX - rect.left;
+        const mouseY = event.clientY - rect.top;
+        
         // 检查是否点击了标记点
         const marker = this.markerSystem?.pickMarker(
-            event.clientX, 
-            event.clientY, 
-            this.canvas.width, 
-            this.canvas.height,
+            mouseX, 
+            mouseY, 
+            rect.width, 
+            rect.height,
             this.camera.getViewMatrix(),
             this.camera.getProjectionMatrix()
         );
@@ -85,13 +89,17 @@ export class InteractionController {
         this.mouseX = event.clientX;
         this.mouseY = event.clientY;
         
+        const rect = this.canvas.getBoundingClientRect();
+        const mouseX = event.clientX - rect.left;
+        const mouseY = event.clientY - rect.top;
+        
         // 检查悬停
         if (this.markerSystem) {
             const marker = this.markerSystem.pickMarker(
-                event.clientX,
-                event.clientY,
-                this.canvas.width,
-                this.canvas.height,
+                mouseX,
+                mouseY,
+                rect.width,
+                rect.height,
                 this.camera.getViewMatrix(),
                 this.camera.getProjectionMatrix()
             );
@@ -142,12 +150,16 @@ export class InteractionController {
      * 双击
      */
     onDoubleClick(event) {
+        const rect = this.canvas.getBoundingClientRect();
+        const mouseX = event.clientX - rect.left;
+        const mouseY = event.clientY - rect.top;
+        
         // 检查是否双击了标记点
         const marker = this.markerSystem?.pickMarker(
-            event.clientX,
-            event.clientY,
-            this.canvas.width,
-            this.canvas.height,
+            mouseX,
+            mouseY,
+            rect.width,
+            rect.height,
             this.camera.getViewMatrix(),
             this.camera.getProjectionMatrix()
         );

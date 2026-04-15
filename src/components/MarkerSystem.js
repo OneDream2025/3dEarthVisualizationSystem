@@ -220,39 +220,38 @@ export class MarkerSystem {
     render(viewMatrix, projectionMatrix, cameraPosition) {
         if (this.markers.size === 0) return;
         
+        this.gl.depthMask(false);
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.enable(this.gl.DEPTH_TEST);
         
         this.program.use();
         
-        // 绑定Billboard顶点
-        const positionLoc = this.program.getAttributeLocation('a_position');
+        const vertexPosLoc = this.program.getAttributeLocation('a_position');
         const texCoordLoc = this.program.getAttributeLocation('a_texCoord');
+        const sizeLoc = this.program.getAttributeLocation('a_size');
+        const colorLoc = this.program.getAttributeLocation('a_color');
         
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.positionBuffer);
-        this.gl.enableVertexAttribArray(positionLoc);
-        this.gl.vertexAttribPointer(positionLoc, 2, this.gl.FLOAT, false, 16, 0);
+        this.gl.enableVertexAttribArray(vertexPosLoc);
         this.gl.enableVertexAttribArray(texCoordLoc);
+        this.gl.vertexAttribPointer(vertexPosLoc, 2, this.gl.FLOAT, false, 16, 0);
         this.gl.vertexAttribPointer(texCoordLoc, 2, this.gl.FLOAT, false, 16, 8);
         
-        // 绑定实例数据
-        const instancePosLoc = this.program.getAttributeLocation('a_position'); // 需要扩展着色器支持实例化
-        
-        // 设置uniforms
         this.program.setUniformMatrix4('u_viewMatrix', viewMatrix);
         this.program.setUniformMatrix4('u_projectionMatrix', projectionMatrix);
         this.program.setUniform('u_cameraPosition', cameraPosition);
-        this.program.setUniform('u_billboardScale', 1.0);
+        this.program.setUniform('u_billboardScale', 0.7);
         this.program.setUniform('u_time', performance.now() / 1000);
-        this.program.setUniform('u_selected', false);
         
-        // 渲染每个标记点
+        this.gl.disableVertexAttribArray(sizeLoc);
+        this.gl.disableVertexAttribArray(colorLoc);
+        
         this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
         
         this.markers.forEach(marker => {
             if (!marker.visible) return;
             
-            // 创建模型矩阵
             const modelMatrix = new Float32Array([
                 1, 0, 0, 0,
                 0, 1, 0, 0,
@@ -261,29 +260,35 @@ export class MarkerSystem {
             ]);
             
             this.program.setUniformMatrix4('u_modelMatrix', modelMatrix);
-            this.program.setUniform('a_color', marker.color);
-            this.program.setUniform('a_size', marker.size);
+            
+            // 降低标记点亮度
+            const dimmedColor = [marker.color[0] * 0.6, marker.color[1] * 0.6, marker.color[2] * 0.6];
+            this.gl.vertexAttrib3fv(colorLoc, dimmedColor);
+            this.gl.vertexAttrib1f(sizeLoc, marker.size * 0.8);
+            
+            this.program.setUniform('u_selected', this.selectedMarker === marker);
             
             this.gl.drawElements(this.gl.TRIANGLES, 6, this.gl.UNSIGNED_SHORT, 0);
         });
         
-        // 清理
-        this.gl.disableVertexAttribArray(positionLoc);
+        this.gl.disableVertexAttribArray(vertexPosLoc);
         this.gl.disableVertexAttribArray(texCoordLoc);
+        
+        // 恢复状态
+        this.gl.disable(this.gl.BLEND);
+        this.gl.depthMask(true);
     }
 
     /**
      * 拾取标记点
      */
     pickMarker(screenX, screenY, viewportWidth, viewportHeight, viewMatrix, projectionMatrix) {
-        // 简化的拾取：计算屏幕距离
         let closestMarker = null;
         let closestDistance = Infinity;
         
         this.markers.forEach(marker => {
             if (!marker.visible) return;
             
-            // 将3D位置投影到屏幕
             const screenPos = this.worldToScreen(marker.position, viewMatrix, projectionMatrix, viewportWidth, viewportHeight);
             if (!screenPos) return;
             
@@ -291,7 +296,7 @@ export class MarkerSystem {
             const dy = screenY - screenPos[1];
             const distance = Math.sqrt(dx * dx + dy * dy);
             
-            if (distance < 20 && distance < closestDistance) {
+            if (distance < 30 && distance < closestDistance) {
                 closestDistance = distance;
                 closestMarker = marker;
             }
@@ -304,19 +309,19 @@ export class MarkerSystem {
      * 世界坐标转屏幕坐标
      */
     worldToScreen(position, viewMatrix, projectionMatrix, viewportWidth, viewportHeight) {
-        // 视图变换
         const viewPos = this.transformVector(position, viewMatrix);
         
-        // 投影变换
+        if (viewPos[2] > 0) return null;
+        
         const clipPos = this.transformVector(viewPos, projectionMatrix);
         
-        // 透视除法
         if (clipPos[3] <= 0) return null;
         
         const ndcX = clipPos[0] / clipPos[3];
         const ndcY = clipPos[1] / clipPos[3];
         
-        // 视口变换
+        if (ndcX < -1 || ndcX > 1 || ndcY < -1 || ndcY > 1) return null;
+        
         const screenX = (ndcX + 1) * 0.5 * viewportWidth;
         const screenY = (1 - ndcY) * 0.5 * viewportHeight;
         
@@ -327,10 +332,10 @@ export class MarkerSystem {
      * 向量变换
      */
     transformVector(v, m) {
-        const x = v[0] * m[0] + v[1] * m[4] + v[2] * m[8] + m[12];
-        const y = v[0] * m[1] + v[1] * m[5] + v[2] * m[9] + m[13];
-        const z = v[0] * m[2] + v[1] * m[6] + v[2] * m[10] + m[14];
-        const w = v[0] * m[3] + v[1] * m[7] + v[2] * m[11] + m[15];
+        const x = v[0] * m[0] + v[1] * m[4] + v[2] * m[8] + 1 * m[12];
+        const y = v[0] * m[1] + v[1] * m[5] + v[2] * m[9] + 1 * m[13];
+        const z = v[0] * m[2] + v[1] * m[6] + v[2] * m[10] + 1 * m[14];
+        const w = v[0] * m[3] + v[1] * m[7] + v[2] * m[11] + 1 * m[15];
         return [x, y, z, w];
     }
 

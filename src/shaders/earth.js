@@ -82,13 +82,14 @@ export const earthFragmentShader = `
         float spec = pow(max(dot(viewDir, reflectDir), 0.0), u_shininess);
         vec3 specular = u_specularLight * spec;
         
-        // 夜间灯光效果
+        // 夜间灯光效果 - 降低亮度
         float nightFactor = 1.0 - diff;
-        nightFactor = smoothstep(0.0, 0.3, nightFactor);
-        vec3 nightColor = texture2D(u_nightTexture, v_texCoord).rgb * nightFactor * 2.0;
+        nightFactor = smoothstep(0.1, 0.4, nightFactor);
+        vec3 nightColor = texture2D(u_nightTexture, v_texCoord).rgb * nightFactor * 0.5;
         
-        // 组合颜色
-        vec3 finalColor = ambient + diffuse + specular + nightColor;
+        // 组合颜色并确保值不超过1.0防止过曝
+        vec3 finalColor = ambient + diffuse + specular * 0.3 + nightColor;
+        finalColor = clamp(finalColor, 0.0, 1.0);
         
         // 大气层效果（边缘光）
         if (u_showAtmosphere) {
@@ -137,13 +138,16 @@ export const atmosphereFragmentShader = `
     void main() {
         vec3 viewDir = normalize(u_cameraPosition - v_worldPosition);
         float fresnel = 1.0 - max(dot(normalize(v_normal), viewDir), 0.0);
-        // 使用更柔和的幂次，让光晕更平缓
-        fresnel = pow(fresnel, 1.5);
+        // 使用更高的幂次，让光晕更集中在边缘
+        fresnel = pow(fresnel, 2.5);
         
-        // 降低最大透明度，让光晕更柔和
-        float alpha = fresnel * u_atmosphereStrength * 0.4;
-        // 使用更柔和的颜色混合
-        vec3 color = u_atmosphereColor * fresnel * 0.6;
+        // 大幅降低透明度和颜色强度
+        float alpha = fresnel * u_atmosphereStrength * 0.25;
+        vec3 color = u_atmosphereColor * fresnel * 0.3;
+        
+        // 确保颜色不超过合理范围
+        color = clamp(color, 0.0, 0.5);
+        alpha = clamp(alpha, 0.0, 0.3);
         
         gl_FragColor = vec4(color, alpha);
     }
@@ -203,8 +207,9 @@ export const cloudFragmentShader = `
         // 调整云层透明度
         float alpha = cloudColor.r * u_cloudOpacity;
         
-        // 根据光照调整云层亮度
-        vec3 color = vec3(1.0) * (0.4 + 0.6 * v_diffuse);
+        // 根据光照调整云层亮度，降低整体亮度
+        vec3 color = vec3(1.0) * (0.25 + 0.35 * v_diffuse);
+        color = clamp(color, 0.0, 0.7);
         
         gl_FragColor = vec4(color, alpha);
     }
