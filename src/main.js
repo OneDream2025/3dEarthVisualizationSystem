@@ -70,19 +70,20 @@ class EarthVisualizationSystem {
             // 初始化数据可视化
             this.dataVisualization = new DataVisualization(gl);
             
-            // 初始化交互控制器
-            this.interactionController = new InteractionController(
-                this.canvas,
-                this.camera,
-                this.markerSystem
-            );
-            
-            // 初始化UI控制器
+            // 初始化UI控制器（先初始化，以便传递给交互控制器）
             this.uiController = new UIController(
                 this.earth,
                 this.camera,
                 this.markerSystem,
                 this.flightSystem
+            );
+            
+            // 初始化交互控制器
+            this.interactionController = new InteractionController(
+                this.canvas,
+                this.camera,
+                this.markerSystem,
+                this.uiController
             );
             
             // 添加示例数据

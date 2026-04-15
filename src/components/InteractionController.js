@@ -4,10 +4,11 @@
 import { globalEvents, Events } from '../core/EventEmitter.js';
 
 export class InteractionController {
-    constructor(canvas, camera, markerSystem) {
+    constructor(canvas, camera, markerSystem, uiController = null) {
         this.canvas = canvas;
         this.camera = camera;
         this.markerSystem = markerSystem;
+        this.uiController = uiController;
         
         // 鼠标状态
         this.isDragging = false;
@@ -84,6 +85,11 @@ export class InteractionController {
     onMouseMove(event) {
         this.mouseX = event.clientX;
         this.mouseY = event.clientY;
+        
+        // 更新UI控制器中的鼠标位置（用于提示框跟随）
+        if (this.uiController) {
+            this.uiController.updateMousePosition(event.clientX, event.clientY);
+        }
         
         // 检查悬停
         if (this.markerSystem) {

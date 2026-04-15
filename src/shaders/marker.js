@@ -4,23 +4,24 @@
 
 // 标记点顶点着色器
 export const markerVertexShader = `
-    attribute vec3 a_position;
+    attribute vec2 a_position;
     attribute vec2 a_texCoord;
-    attribute float a_size;
-    attribute vec3 a_color;
     
     uniform mat4 u_modelMatrix;
     uniform mat4 u_viewMatrix;
     uniform mat4 u_projectionMatrix;
     uniform vec3 u_cameraPosition;
     uniform float u_billboardScale;
+    uniform float u_size;
+    uniform vec3 u_color;
+    uniform vec3 u_markerPosition;
     
     varying vec2 v_texCoord;
     varying vec3 v_color;
     varying float v_distance;
     
     void main() {
-        vec3 worldPosition = (u_modelMatrix * vec4(a_position, 1.0)).xyz;
+        vec3 worldPosition = u_markerPosition;
         
         // Billboard效果：标记点始终面向相机
         vec3 toCamera = normalize(u_cameraPosition - worldPosition);
@@ -29,11 +30,11 @@ export const markerVertexShader = `
         up = cross(toCamera, right);
         
         // 根据纹理坐标偏移顶点位置
-        vec2 offset = (a_texCoord - vec2(0.5)) * a_size * u_billboardScale;
+        vec2 offset = (a_texCoord - vec2(0.5)) * u_size * u_billboardScale;
         vec3 finalPosition = worldPosition + right * offset.x + up * offset.y;
         
         v_texCoord = a_texCoord;
-        v_color = a_color;
+        v_color = u_color;
         v_distance = length(u_cameraPosition - worldPosition);
         
         gl_Position = u_projectionMatrix * u_viewMatrix * vec4(finalPosition, 1.0);
