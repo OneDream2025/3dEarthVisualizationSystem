@@ -58,8 +58,9 @@ export const earthFragmentShader = `
     uniform float u_atmosphereStrength;
     
     void main() {
-        // 基础颜色
+        // 基础颜色 - 立即限制范围
         vec4 earthColor = texture2D(u_earthTexture, v_texCoord);
+        vec3 baseColor = clamp(earthColor.rgb, 0.0, 1.0);
         
         // 法线
         vec3 normal = normalize(v_normal);
@@ -70,33 +71,58 @@ export const earthFragmentShader = `
         // 视线方向
         vec3 viewDir = normalize(u_cameraPosition - v_worldPosition);
         
-        // 环境光
-        vec3 ambient = u_ambientLight * earthColor.rgb;
+        // 计算视角与法线的夹角
+        float viewAngle = max(dot(normal, viewDir), 0.0);
         
-        // 漫反射
-        float diff = max(dot(normal, lightDir), 0.0);
-        vec3 diffuse = u_diffuseLight * diff * earthColor.rgb;
+        // 极点区域检测 - 当接近极点时降低光照强度
+        float polarFade = 1.0 - pow(abs(normal.y), 8.0) * 0.3;
         
-        // 镜面反射
+        // 环境光 - 非常低的基础亮度
+        vec3 ambient = u_ambientLight * baseColor * 0.6;
+        
+        // 漫反射 - 使用半朗伯模型，更柔和
+        float NdotL = dot(normal, lightDir);
+        float diff = (NdotL * 0.5 + 0.5);  // 半朗伯，范围[0,1]
+        diff = diff * diff * 0.7 * polarFade;  // 平方并限制
+        vec3 diffuse = u_diffuseLight * diff * baseColor;
+        
+        // 镜面反射 - 极低强度
         vec3 reflectDir = reflect(-lightDir, normal);
         float spec = pow(max(dot(viewDir, reflectDir), 0.0), u_shininess);
-        vec3 specular = u_specularLight * spec;
+        // 只在特定角度显示镜面反射
+        float specThreshold = smoothstep(0.98, 1.0, dot(normalize(reflectDir), lightDir));
+        vec3 specular = u_specularLight * spec * 0.08 * specThreshold * polarFade;
         
-        // 夜间灯光效果
-        float nightFactor = 1.0 - diff;
-        nightFactor = smoothstep(0.0, 0.3, nightFactor);
-        vec3 nightColor = texture2D(u_nightTexture, v_texCoord).rgb * nightFactor * 2.0;
+        // 夜间灯光效果 - 低强度
+        float nightFactor = 1.0 - diff * 1.5;
+        nightFactor = max(nightFactor, 0.0);
+        nightFactor = smoothstep(0.1, 0.5, nightFactor);
+        vec3 nightColor = texture2D(u_nightTexture, v_texCoord).rgb * nightFactor * 0.4;
         
-        // 组合颜色
+        // 组合颜色 - 每个分量都已限制
         vec3 finalColor = ambient + diffuse + specular + nightColor;
         
-        // 大气层效果（边缘光）
+        // 大气层效果（边缘光）- 极低强度
         if (u_showAtmosphere) {
-            float fresnel = 1.0 - max(dot(normal, viewDir), 0.0);
-            fresnel = pow(fresnel, 2.0);
-            vec3 atmosphereColor = vec3(0.3, 0.6, 1.0) * fresnel * u_atmosphereStrength;
+            float fresnel = 1.0 - viewAngle;
+            fresnel = pow(fresnel, 5.0);
+            // 根据极点位置进一步衰减
+            fresnel *= polarFade;
+            vec3 atmosphereColor = vec3(0.2, 0.4, 0.8) * fresnel * u_atmosphereStrength * 0.08;
             finalColor += atmosphereColor;
         }
+        
+        // 硬性限制 - 确保不超过1.0
+        finalColor = clamp(finalColor, 0.0, 1.0);
+        
+        // 简单的色调映射 - Reinhard
+        finalColor = finalColor / (finalColor + vec3(0.5));
+        
+        // 最终gamma校正
+        finalColor = pow(finalColor, vec3(0.9));
+        
+        // 再次确保在有效范围内
+        finalColor = clamp(finalColor, 0.0, 1.0);
         
         gl_FragColor = vec4(finalColor, 1.0);
     }
@@ -136,14 +162,30 @@ export const atmosphereFragmentShader = `
     
     void main() {
         vec3 viewDir = normalize(u_cameraPosition - v_worldPosition);
-        float fresnel = 1.0 - max(dot(normalize(v_normal), viewDir), 0.0);
-        // 使用更柔和的幂次，让光晕更平缓
-        fresnel = pow(fresnel, 1.5);
+        vec3 normal = normalize(v_normal);
         
-        // 降低最大透明度，让光晕更柔和
-        float alpha = fresnel * u_atmosphereStrength * 0.4;
-        // 使用更柔和的颜色混合
-        vec3 color = u_atmosphereColor * fresnel * 0.6;
+        // 计算视角与法线的夹角
+        float viewAngle = max(dot(normal, viewDir), 0.0);
+        
+        // 极点区域衰减
+        float polarFade = 1.0 - pow(abs(normal.y), 6.0) * 0.5;
+        
+        // 使用更高的幂次，让光晕更加集中在边缘
+        float fresnel = 1.0 - viewAngle;
+        fresnel = pow(fresnel, 4.0);
+        
+        // 根据视角调整透明度，防止正面过亮
+        float angleFade = smoothstep(0.0, 0.4, 1.0 - viewAngle);
+        
+        // 极低透明度
+        float alpha = fresnel * u_atmosphereStrength * 0.08 * angleFade * polarFade;
+        
+        // 使用更暗的颜色
+        vec3 color = u_atmosphereColor * fresnel * 0.15 * polarFade;
+        
+        // 硬性限制
+        alpha = clamp(alpha, 0.0, 0.3);
+        color = clamp(color, 0.0, 0.3);
         
         gl_FragColor = vec4(color, alpha);
     }
@@ -201,10 +243,11 @@ export const cloudFragmentShader = `
         vec4 cloudColor = texture2D(u_cloudTexture, v_texCoord);
         
         // 调整云层透明度
-        float alpha = cloudColor.r * u_cloudOpacity;
+        float alpha = cloudColor.r * u_cloudOpacity * 0.6;
         
-        // 根据光照调整云层亮度
-        vec3 color = vec3(1.0) * (0.4 + 0.6 * v_diffuse);
+        // 根据光照调整云层亮度，限制最大亮度
+        float brightness = 0.3 + 0.5 * v_diffuse;
+        vec3 color = vec3(brightness);
         
         gl_FragColor = vec4(color, alpha);
     }

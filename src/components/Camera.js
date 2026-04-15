@@ -131,7 +131,7 @@ export class Camera {
      */
     flyTo(lng, lat, duration = 1500) {
         // 将经纬度转换为球坐标
-        const targetTheta = MathUtils.degToRad(-lng);
+        const targetTheta = MathUtils.degToRad(lng);
         const targetPhi = MathUtils.degToRad(90 - lat);
         
         this.animateTo(2.5, targetTheta, targetPhi, duration);

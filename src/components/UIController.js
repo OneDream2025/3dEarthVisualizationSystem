@@ -261,8 +261,11 @@ export class UIController {
     /**
      * 标记点悬停
      */
-    onMarkerHover(marker) {
-        this.showTooltip(marker);
+    onMarkerHover(data) {
+        const marker = data.marker || data;
+        const x = data.x || 0;
+        const y = data.y || 0;
+        this.showTooltip(marker, x, y);
     }
 
     /**
@@ -295,7 +298,7 @@ export class UIController {
     /**
      * 显示提示框
      */
-    showTooltip(marker) {
+    showTooltip(marker, x, y) {
         const tooltip = this.elements.tooltip;
         tooltip.innerHTML = `
             <strong>${marker.data.name || '未命名'}</strong><br>
@@ -304,8 +307,9 @@ export class UIController {
         `;
         tooltip.classList.add('active');
         
-        // 更新位置
-        this.updateTooltipPosition();
+        // 设置tooltip位置
+        tooltip.style.left = (x + 15) + 'px';
+        tooltip.style.top = (y + 15) + 'px';
     }
 
     /**

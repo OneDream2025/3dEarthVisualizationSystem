@@ -75,6 +75,7 @@ export class InteractionController {
         
         if (marker) {
             this.markerSystem.setSelectedMarker(marker);
+            event.stopPropagation();
         }
     }
 
@@ -99,6 +100,11 @@ export class InteractionController {
             
             // 更新光标样式
             this.canvas.style.cursor = marker ? 'pointer' : (this.isDragging ? 'grabbing' : 'grab');
+            
+            // 发送鼠标位置事件用于tooltip更新
+            if (marker) {
+                globalEvents.emit(Events.MARKER_HOVER, { marker, x: event.clientX, y: event.clientY });
+            }
         }
         
         if (!this.isDragging) return;
