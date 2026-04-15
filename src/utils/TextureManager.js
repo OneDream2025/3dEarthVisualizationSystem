@@ -93,20 +93,20 @@ export class TextureManager {
      */
     createEarthTexture() {
         return this.createProceduralTexture('earth', 2048, 1024, (ctx, width, height) => {
-            // 创建深海背景
-            ctx.fillStyle = '#0d1b2a';
+            // 创建深海背景 - 使用非常深的颜色
+            ctx.fillStyle = '#020810';
             ctx.fillRect(0, 0, width, height);
             
             // 添加海洋深度变化
-            for (let i = 0; i < 500; i++) {
+            for (let i = 0; i < 200; i++) {
                 const x = Math.random() * width;
                 const y = Math.random() * height;
-                const r = Math.random() * 100 + 50;
-                const opacity = Math.random() * 0.1 + 0.05;
+                const r = Math.random() * 50 + 20;
+                const opacity = Math.random() * 0.04 + 0.01;
                 
                 const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
-                gradient.addColorStop(0, `rgba(20, 40, 80, ${opacity})`);
-                gradient.addColorStop(1, 'rgba(20, 40, 80, 0)');
+                gradient.addColorStop(0, `rgba(5, 15, 30, ${opacity})`);
+                gradient.addColorStop(1, 'rgba(5, 15, 30, 0)');
                 ctx.fillStyle = gradient;
                 ctx.beginPath();
                 ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -143,89 +143,105 @@ export class TextureManager {
                 }
             };
             
-            // 北美洲
+            // 北美洲 - 使用更暗的绿色
             drawContinent([
                 { type: 'ellipse', x: 0.18, y: 0.25, w: 0.18, h: 0.22, rotation: -0.2 },
                 { type: 'ellipse', x: 0.22, y: 0.35, w: 0.12, h: 0.15, rotation: 0.1 },
-                { type: 'ellipse', x: 0.15, y: 0.18, w: 0.08, h: 0.06, rotation: 0.5 }, // 阿拉斯加
-            ], '#1a3d1a', '#2d5a2d');
+                { type: 'ellipse', x: 0.15, y: 0.18, w: 0.08, h: 0.06, rotation: 0.5 },
+            ], '#0a1a0a', '#0d200d');
             
             // 南美洲
             drawContinent([
                 { type: 'ellipse', x: 0.28, y: 0.58, w: 0.10, h: 0.28, rotation: 0.3 },
-            ], '#1a3d1a', '#2d5a2d');
+            ], '#0a1a0a', '#0d200d');
             
             // 欧洲
             drawContinent([
                 { type: 'ellipse', x: 0.52, y: 0.22, w: 0.08, h: 0.10, rotation: 0 },
                 { type: 'ellipse', x: 0.48, y: 0.28, w: 0.06, h: 0.12, rotation: 0.3 },
-            ], '#2d4a2d', '#3d6a3d');
+            ], '#0d1a0d', '#0d200d');
             
             // 非洲
             drawContinent([
                 { type: 'ellipse', x: 0.52, y: 0.45, w: 0.14, h: 0.28, rotation: 0 },
-            ], '#2d4a1a', '#3d6a2d');
+            ], '#152010', '#0d200d');
             
             // 亚洲
             drawContinent([
                 { type: 'ellipse', x: 0.70, y: 0.25, w: 0.28, h: 0.22, rotation: 0 },
                 { type: 'ellipse', x: 0.75, y: 0.35, w: 0.15, h: 0.18, rotation: 0.2 },
-                { type: 'ellipse', x: 0.85, y: 0.28, w: 0.08, h: 0.12, rotation: -0.3 }, // 日本
-            ], '#1a3d1a', '#2d5a2d');
+                { type: 'ellipse', x: 0.85, y: 0.28, w: 0.08, h: 0.12, rotation: -0.3 },
+            ], '#0a1a0a', '#0d200d');
             
             // 澳洲
             drawContinent([
                 { type: 'ellipse', x: 0.85, y: 0.65, w: 0.10, h: 0.08, rotation: 0 },
-            ], '#3d5a2d', '#4d7a3d');
+            ], '#152010', '#0d200d');
             
             // 格陵兰
             drawContinent([
                 { type: 'ellipse', x: 0.38, y: 0.12, w: 0.06, h: 0.10, rotation: 0.5 },
-            ], '#e8e8e8', '#ffffff');
+            ], '#607070', '#708080');
             
             // 南极洲
             drawContinent([
                 { type: 'ellipse', x: 0.5, y: 0.95, w: 0.4, h: 0.08, rotation: 0 },
-            ], '#f0f0f0', '#ffffff');
+            ], '#707878', '#808888');
             
             // 添加地形细节 - 山脉和森林
-            ctx.fillStyle = '#0d2d0d';
-            for (let i = 0; i < 300; i++) {
+            ctx.fillStyle = '#051505';
+            for (let i = 0; i < 120; i++) {
                 const x = Math.random() * width;
                 const y = Math.random() * height;
-                const r = Math.random() * 15 + 3;
+                const r = Math.random() * 8 + 2;
                 ctx.beginPath();
                 ctx.arc(x, y, r, 0, Math.PI * 2);
                 ctx.fill();
             }
             
-            // 添加沙漠/干旱地区（黄褐色）
-            ctx.fillStyle = '#8b7355';
-            for (let i = 0; i < 50; i++) {
+            // 添加沙漠/干旱地区（黄褐色）- 极低不透明度
+            ctx.fillStyle = '#4a4030';
+            for (let i = 0; i < 15; i++) {
                 const x = Math.random() * width;
                 const y = Math.random() * height;
-                const r = Math.random() * 30 + 10;
-                ctx.globalAlpha = 0.3;
+                const r = Math.random() * 15 + 5;
+                ctx.globalAlpha = 0.15;
                 ctx.beginPath();
                 ctx.arc(x, y, r, 0, Math.PI * 2);
                 ctx.fill();
             }
             ctx.globalAlpha = 1;
             
-            // 添加海岸线效果
-            ctx.strokeStyle = '#4a7c9b';
-            ctx.lineWidth = 2;
+            // 添加清晰的海岸线 - 使用更暗的颜色
+            ctx.strokeStyle = '#1a2a35';
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.4;
             for (let i = 0; i < 100; i++) {
                 const x = Math.random() * width;
                 const y = Math.random() * height;
-                const length = Math.random() * 50 + 20;
-                ctx.globalAlpha = 0.3;
+                const length = Math.random() * 30 + 10;
                 ctx.beginPath();
                 ctx.moveTo(x, y);
                 ctx.lineTo(x + length, y);
                 ctx.stroke();
             }
             ctx.globalAlpha = 1;
+            
+            // 添加国家边界线（更清晰）- 极低不透明度
+            ctx.strokeStyle = 'rgba(50, 70, 90, 0.2)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            for (let i = 0; i < 50; i++) {
+                const x1 = Math.random() * width;
+                const y1 = Math.random() * height;
+                const x2 = x1 + (Math.random() - 0.5) * 60;
+                const y2 = y1 + (Math.random() - 0.5) * 40;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
         });
     }
 

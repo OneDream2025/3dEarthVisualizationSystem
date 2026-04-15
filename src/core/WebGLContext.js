@@ -19,7 +19,8 @@ export class WebGLContext {
             premultipliedAlpha: false,
             preserveDrawingBuffer: false,
             depth: true,
-            stencil: false
+            stencil: false,
+            powerPreference: 'high-performance'
         });
 
         if (!this.gl) {
@@ -29,7 +30,8 @@ export class WebGLContext {
                 premultipliedAlpha: false,
                 preserveDrawingBuffer: false,
                 depth: true,
-                stencil: false
+                stencil: false,
+                powerPreference: 'high-performance'
             }) || this.canvas.getContext('experimental-webgl');
         }
 
@@ -43,12 +45,11 @@ export class WebGLContext {
         this.gl.enable(this.gl.CULL_FACE);
         this.gl.cullFace(this.gl.BACK);
         this.gl.frontFace(this.gl.CCW);
-        this.gl.clearColor(0.0, 0.0, 0.0, 1.0);
+        this.gl.clearColor(0.008, 0.015, 0.03, 1.0);
         this.gl.clearDepth(1.0);
-
-        // 启用混合（用于透明效果）
-        this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        
+        // 禁用全局混合，改为按需启用
+        this.gl.disable(this.gl.BLEND);
     }
 
     /**

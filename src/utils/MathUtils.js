@@ -26,11 +26,11 @@ export class MathUtils {
      */
     static latLngToVector3(lng, lat, radius = 1) {
         const phi = this.degToRad(90 - lat);
-        const theta = this.degToRad(lng + 180);
+        const theta = this.degToRad(lng);
 
-        const x = -(radius * Math.sin(phi) * Math.cos(theta));
-        const z = radius * Math.sin(phi) * Math.sin(theta);
+        const x = radius * Math.sin(phi) * Math.cos(theta);
         const y = radius * Math.cos(phi);
+        const z = radius * Math.sin(phi) * Math.sin(theta);
 
         return new Float32Array([x, y, z]);
     }
@@ -45,7 +45,7 @@ export class MathUtils {
         const radius = Math.sqrt(x * x + y * y + z * z);
         
         const lat = 90 - this.radToDeg(Math.acos(y / radius));
-        const lng = this.radToDeg(Math.atan2(z, -x)) - 180;
+        const lng = this.radToDeg(Math.atan2(z, x));
         
         return { lng, lat };
     }

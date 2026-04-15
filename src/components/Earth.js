@@ -222,6 +222,9 @@ export class Earth {
      * 渲染地球
      */
     renderEarth(viewMatrix, projectionMatrix, cameraPosition) {
+        this.gl.disable(this.gl.BLEND);
+        this.gl.depthMask(true);
+        
         this.earthProgram.use();
         
         const buffers = this.buffers.earth;
@@ -252,12 +255,12 @@ export class Earth {
         
         this.earthProgram.setUniform('u_cameraPosition', cameraPosition);
         this.earthProgram.setUniform('u_lightDirection', [1, 0.5, 1]);
-        this.earthProgram.setUniform('u_ambientLight', [0.1, 0.1, 0.15]);
-        this.earthProgram.setUniform('u_diffuseLight', [1.0, 1.0, 0.9]);
-        this.earthProgram.setUniform('u_specularLight', [0.3, 0.3, 0.3]);
-        this.earthProgram.setUniform('u_shininess', 32.0);
+        this.earthProgram.setUniform('u_ambientLight', [0.08, 0.08, 0.1]);
+        this.earthProgram.setUniform('u_diffuseLight', [0.5, 0.5, 0.48]);
+        this.earthProgram.setUniform('u_specularLight', [0.1, 0.1, 0.1]);
+        this.earthProgram.setUniform('u_shininess', 64.0);
         this.earthProgram.setUniform('u_showAtmosphere', this.showAtmosphere);
-        this.earthProgram.setUniform('u_atmosphereStrength', this.atmosphereStrength * 0.3);
+        this.earthProgram.setUniform('u_atmosphereStrength', this.atmosphereStrength * 0.15);
         
         // 绑定纹理
         this.textureManager.bindTexture('earth', 0);
@@ -281,7 +284,8 @@ export class Earth {
      */
     renderAtmosphere(viewMatrix, projectionMatrix, cameraPosition) {
         this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.depthMask(false);
         
         this.atmosphereProgram.use();
         
@@ -315,8 +319,7 @@ export class Earth {
         // 清理
         this.gl.disableVertexAttribArray(positionLoc);
         this.gl.disableVertexAttribArray(normalLoc);
-        
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.depthMask(true);
     }
 
     /**
@@ -324,6 +327,8 @@ export class Earth {
      */
     renderClouds(viewMatrix, projectionMatrix) {
         this.gl.enable(this.gl.BLEND);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.depthMask(false);
         
         this.cloudProgram.use();
         
@@ -362,6 +367,7 @@ export class Earth {
         // 清理
         this.gl.disableVertexAttribArray(positionLoc);
         this.gl.disableVertexAttribArray(texCoordLoc);
+        this.gl.depthMask(true);
     }
 
     /**

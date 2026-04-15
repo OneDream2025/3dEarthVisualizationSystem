@@ -222,6 +222,7 @@ export class MarkerSystem {
         
         this.gl.enable(this.gl.BLEND);
         this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        this.gl.depthMask(false);
         
         this.program.use();
         
@@ -234,9 +235,6 @@ export class MarkerSystem {
         this.gl.vertexAttribPointer(positionLoc, 2, this.gl.FLOAT, false, 16, 0);
         this.gl.enableVertexAttribArray(texCoordLoc);
         this.gl.vertexAttribPointer(texCoordLoc, 2, this.gl.FLOAT, false, 16, 8);
-        
-        // 绑定实例数据
-        const instancePosLoc = this.program.getAttributeLocation('a_position'); // 需要扩展着色器支持实例化
         
         // 设置uniforms
         this.program.setUniformMatrix4('u_viewMatrix', viewMatrix);
@@ -252,17 +250,19 @@ export class MarkerSystem {
         this.markers.forEach(marker => {
             if (!marker.visible) return;
             
-            // 创建模型矩阵
+            // 设置标记点特定的uniforms
+            this.program.setUniform('u_markerPosition', marker.position);
+            this.program.setUniform('u_markerColor', marker.color);
+            this.program.setUniform('u_markerSize', marker.size);
+            
+            // 创建单位模型矩阵
             const modelMatrix = new Float32Array([
                 1, 0, 0, 0,
                 0, 1, 0, 0,
                 0, 0, 1, 0,
-                marker.position[0], marker.position[1], marker.position[2], 1
+                0, 0, 0, 1
             ]);
-            
             this.program.setUniformMatrix4('u_modelMatrix', modelMatrix);
-            this.program.setUniform('a_color', marker.color);
-            this.program.setUniform('a_size', marker.size);
             
             this.gl.drawElements(this.gl.TRIANGLES, 6, this.gl.UNSIGNED_SHORT, 0);
         });
@@ -270,6 +270,7 @@ export class MarkerSystem {
         // 清理
         this.gl.disableVertexAttribArray(positionLoc);
         this.gl.disableVertexAttribArray(texCoordLoc);
+        this.gl.depthMask(true);
     }
 
     /**
