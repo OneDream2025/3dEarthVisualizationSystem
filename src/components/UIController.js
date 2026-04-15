@@ -16,6 +16,10 @@ export class UIController {
         // 搜索数据
         this.searchData = [];
         
+        // 鼠标位置
+        this.mouseX = 0;
+        this.mouseY = 0;
+        
         this.init();
     }
 
@@ -128,6 +132,13 @@ export class UIController {
         globalEvents.on(Events.MARKER_CLICK, this.onMarkerClick.bind(this));
         globalEvents.on(Events.MARKER_HOVER, this.onMarkerHover.bind(this));
         globalEvents.on(Events.MARKER_LEAVE, this.onMarkerLeave.bind(this));
+        
+        // 监听鼠标移动更新提示框位置
+        document.addEventListener('mousemove', (e) => {
+            this.mouseX = e.clientX;
+            this.mouseY = e.clientY;
+            this.updateTooltipPosition();
+        });
     }
 
     /**
@@ -319,10 +330,13 @@ export class UIController {
      * 更新提示框位置
      */
     updateTooltipPosition() {
-        // 这里需要根据鼠标位置更新，简化处理
         const tooltip = this.elements.tooltip;
-        if (tooltip.classList.contains('active')) {
-            // 实际实现中应该跟随鼠标
+        if (tooltip && tooltip.classList.contains('active')) {
+            const offsetX = 15;
+            const offsetY = 15;
+            
+            tooltip.style.left = (this.mouseX + offsetX) + 'px';
+            tooltip.style.top = (this.mouseY + offsetY) + 'px';
         }
     }
 

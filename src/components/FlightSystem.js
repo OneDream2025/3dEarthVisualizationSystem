@@ -197,8 +197,9 @@ export class FlightSystem {
     render(viewMatrix, projectionMatrix) {
         if (this.flights.size === 0) return;
         
+        this.gl.depthMask(false);
         this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         
         this.flights.forEach(flight => {
             if (!flight.isPlaying) return;
@@ -210,7 +211,9 @@ export class FlightSystem {
             }
         });
         
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        // 恢复状态
+        this.gl.disable(this.gl.BLEND);
+        this.gl.depthMask(true);
     }
 
     /**

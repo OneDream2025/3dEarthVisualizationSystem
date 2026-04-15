@@ -268,7 +268,15 @@ class EarthVisualizationSystem {
         // 更新飞线
         this.flightSystem.update();
         
-        // 清除画布
+        // 完全重置WebGL状态 - 关键！防止混合等状态残留
+        const gl = this.webglContext.getContext();
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        gl.enable(gl.DEPTH_TEST);
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+        
+        // 清除画布（颜色缓冲和深度缓冲都必须彻底清除）
         this.webglContext.clear();
         
         // 获取矩阵
@@ -276,7 +284,7 @@ class EarthVisualizationSystem {
         const projectionMatrix = this.camera.getProjectionMatrix();
         const cameraPosition = this.camera.getPosition();
         
-        // 渲染地球
+        // 渲染地球（不透明）
         this.earth.render(viewMatrix, projectionMatrix, cameraPosition);
         
         // 渲染地球仪网格线

@@ -37,18 +37,22 @@ export class WebGLContext {
             throw new Error('WebGL not supported');
         }
 
-        // 配置WebGL
+        // 配置WebGL - 正确的渲染状态初始化
         this.gl.enable(this.gl.DEPTH_TEST);
         this.gl.depthFunc(this.gl.LEQUAL);
+        this.gl.depthMask(true);
         this.gl.enable(this.gl.CULL_FACE);
         this.gl.cullFace(this.gl.BACK);
         this.gl.frontFace(this.gl.CCW);
-        this.gl.clearColor(0.0, 0.0, 0.0, 1.0);
+        this.gl.clearColor(0.03, 0.05, 0.1, 1.0);
         this.gl.clearDepth(1.0);
 
-        // 启用混合（用于透明效果）
-        this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        // 默认禁用混合，只在渲染半透明物体时临时启用
+        this.gl.disable(this.gl.BLEND);
+        
+        // 多边形偏移 - 用于解决z-fighting问题
+        this.gl.enable(this.gl.POLYGON_OFFSET_FILL);
+        this.gl.polygonOffset(2.0, 4.0);
     }
 
     /**
