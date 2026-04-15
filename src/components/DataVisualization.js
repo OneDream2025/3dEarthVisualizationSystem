@@ -323,8 +323,9 @@ export class DataVisualization {
      * 渲染热力图
      */
     renderHeatmap(viewMatrix, projectionMatrix) {
+        this.gl.depthMask(false);
         this.gl.enable(this.gl.BLEND);
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE);
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
         
         this.heatmapProgram.use();
         
@@ -354,6 +355,9 @@ export class DataVisualization {
         this.heatmapProgram.setUniform('u_maxIntensity', this.maxIntensity);
         this.heatmapProgram.setUniform('u_opacity', this.heatmapOpacity);
         
+        // 降低热力图透明度避免过亮
+        this.heatmapProgram.setUniform('u_opacity', this.heatmapOpacity * 0.25);
+        
         // 绘制
         this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, this.heatmapBuffers.index);
         this.gl.drawElements(this.gl.TRIANGLES, this.heatmapBuffers.indexCount, this.gl.UNSIGNED_SHORT, 0);
@@ -362,7 +366,9 @@ export class DataVisualization {
         this.gl.disableVertexAttribArray(positionLoc);
         this.gl.disableVertexAttribArray(intensityLoc);
         
-        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+        // 恢复状态
+        this.gl.disable(this.gl.BLEND);
+        this.gl.depthMask(true);
     }
 
     /**
