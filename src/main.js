@@ -111,20 +111,49 @@ class EarthVisualizationApp {
         this.interactionController.on('markerClick', (marker) => {
             this.uiPanel.showMarkerInfo(marker);
         });
+        
+        this.uiPanel.on('categoryFilterChange', (categories) => {
+            const keyword = this.uiPanel.getFilterSearchValue();
+            this.markerSystem.setFilter(categories, keyword);
+        });
+        
+        this.uiPanel.on('filterSearchChange', (keyword) => {
+            const categories = this.uiPanel.selectedCategories;
+            this.markerSystem.setFilter(categories, keyword);
+        });
+        
+        this.uiPanel.on('showAllMarkers', () => {
+            this.markerSystem.showAll();
+            this.uiPanel.selectAllCategories();
+        });
+        
+        this.uiPanel.on('hideAllMarkers', () => {
+            this.markerSystem.hideAll();
+            this.uiPanel.deselectAllCategories();
+        });
+        
+        this.markerSystem.on('filterChanged', ({ total, visible }) => {
+            this.uiPanel.updateFilterStats(visible, total);
+        });
     }
 
     addSampleData() {
         const cities = [
-            { name: '北京', lat: 39.9042, lon: 116.4074, color: [1, 0.3, 0.3, 1] },
-            { name: '上海', lat: 31.2304, lon: 121.4737, color: [1, 0.5, 0.3, 1] },
-            { name: '广州', lat: 23.1291, lon: 113.2644, color: [1, 0.7, 0.3, 1] },
-            { name: '纽约', lat: 40.7128, lon: -74.0060, color: [0.3, 0.7, 1, 1] },
-            { name: '伦敦', lat: 51.5074, lon: -0.1278, color: [0.3, 1, 0.5, 1] },
-            { name: '东京', lat: 35.6762, lon: 139.6503, color: [1, 0.3, 0.7, 1] },
-            { name: '悉尼', lat: -33.8688, lon: 151.2093, color: [0.7, 0.3, 1, 1] },
-            { name: '迪拜', lat: 25.2048, lon: 55.2708, color: [1, 0.8, 0.3, 1] },
-            { name: '新加坡', lat: 1.3521, lon: 103.8198, color: [0.3, 1, 0.8, 1] },
-            { name: '巴黎', lat: 48.8566, lon: 2.3522, color: [0.8, 0.3, 0.3, 1] }
+            { name: '北京', lat: 39.9042, lon: 116.4074, color: [1, 0.3, 0.3, 1], category: '亚洲' },
+            { name: '上海', lat: 31.2304, lon: 121.4737, color: [1, 0.5, 0.3, 1], category: '亚洲' },
+            { name: '广州', lat: 23.1291, lon: 113.2644, color: [1, 0.7, 0.3, 1], category: '亚洲' },
+            { name: '纽约', lat: 40.7128, lon: -74.0060, color: [0.3, 0.7, 1, 1], category: '美洲' },
+            { name: '伦敦', lat: 51.5074, lon: -0.1278, color: [0.3, 1, 0.5, 1], category: '欧洲' },
+            { name: '东京', lat: 35.6762, lon: 139.6503, color: [1, 0.3, 0.7, 1], category: '亚洲' },
+            { name: '悉尼', lat: -33.8688, lon: 151.2093, color: [0.7, 0.3, 1, 1], category: '大洋洲' },
+            { name: '迪拜', lat: 25.2048, lon: 55.2708, color: [1, 0.8, 0.3, 1], category: '中东' },
+            { name: '新加坡', lat: 1.3521, lon: 103.8198, color: [0.3, 1, 0.8, 1], category: '亚洲' },
+            { name: '巴黎', lat: 48.8566, lon: 2.3522, color: [0.8, 0.3, 0.3, 1], category: '欧洲' },
+            { name: '莫斯科', lat: 55.7558, lon: 37.6173, color: [0.5, 0.5, 1, 1], category: '欧洲' },
+            { name: '洛杉矶', lat: 34.0522, lon: -118.2437, color: [0.4, 0.8, 0.4, 1], category: '美洲' },
+            { name: '多伦多', lat: 43.6532, lon: -79.3832, color: [0.6, 0.6, 1, 1], category: '美洲' },
+            { name: '柏林', lat: 52.5200, lon: 13.4050, color: [1, 0.9, 0.3, 1], category: '欧洲' },
+            { name: '首尔', lat: 37.5665, lon: 126.9780, color: [0.3, 0.9, 0.9, 1], category: '亚洲' }
         ];
         
         cities.forEach(city => {
@@ -134,6 +163,7 @@ class EarthVisualizationApp {
                 lon: city.lon,
                 color: city.color,
                 size: 12,
+                category: city.category,
                 description: `${city.name}是一个重要的国际城市`
             });
         });
@@ -187,6 +217,12 @@ class EarthVisualizationApp {
         ];
         
         this.heatmapSystem.setData(heatmapPoints);
+        
+        const categories = this.markerSystem.getCategories();
+        this.uiPanel.initCategories(categories);
+        
+        const stats = this.markerSystem.getFilterStats();
+        this.uiPanel.updateFilterStats(stats.visible, stats.total);
     }
 
     start() {
@@ -217,6 +253,7 @@ class EarthVisualizationApp {
     update(deltaTime) {
         this.camera.update();
         this.earth.update(deltaTime);
+        this.markerSystem.update(deltaTime * 0.001);
     }
 
     render() {

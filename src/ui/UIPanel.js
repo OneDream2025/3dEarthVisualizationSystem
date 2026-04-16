@@ -49,11 +49,158 @@ export class UIPanel extends EventEmitter {
         this.markerLat = document.getElementById('marker-lat');
         this.markerDesc = document.getElementById('marker-desc');
         
+        this.filterPanel = null;
+        this.categoryCheckboxes = {};
+        this.selectedCategories = [];
+        this.filterSearchInput = null;
+        this.filterStats = null;
+        
         this.init();
     }
 
     init() {
         this.bindEvents();
+        this.createFilterPanel();
+    }
+
+    createFilterPanel() {
+        this.filterPanel = document.createElement('div');
+        this.filterPanel.id = 'filter-panel';
+        this.filterPanel.className = 'panel';
+        this.filterPanel.style.cssText = 'top: 240px; left: 20px; min-width: 220px;';
+        
+        const title = document.createElement('h3');
+        title.textContent = '标记点筛选';
+        this.filterPanel.appendChild(title);
+        
+        const buttonGroup = document.createElement('div');
+        buttonGroup.className = 'filter-button-group';
+        
+        const showAllBtn = document.createElement('button');
+        showAllBtn.className = 'filter-btn';
+        showAllBtn.textContent = '显示全部';
+        showAllBtn.addEventListener('click', () => {
+            this.emit('showAllMarkers');
+        });
+        
+        const hideAllBtn = document.createElement('button');
+        hideAllBtn.className = 'filter-btn';
+        hideAllBtn.textContent = '隐藏全部';
+        hideAllBtn.addEventListener('click', () => {
+            this.emit('hideAllMarkers');
+        });
+        
+        buttonGroup.appendChild(showAllBtn);
+        buttonGroup.appendChild(hideAllBtn);
+        this.filterPanel.appendChild(buttonGroup);
+        
+        const searchGroup = document.createElement('div');
+        searchGroup.className = 'filter-search-group';
+        
+        this.filterSearchInput = document.createElement('input');
+        this.filterSearchInput.type = 'text';
+        this.filterSearchInput.className = 'filter-search-input';
+        this.filterSearchInput.placeholder = '搜索标记点名称...';
+        
+        this.filterSearchInput.addEventListener('input', () => {
+            this.emit('filterSearchChange', this.filterSearchInput.value);
+        });
+        
+        searchGroup.appendChild(this.filterSearchInput);
+        this.filterPanel.appendChild(searchGroup);
+        
+        const categoryContainer = document.createElement('div');
+        categoryContainer.className = 'filter-category-container';
+        categoryContainer.id = 'filter-categories';
+        this.filterPanel.appendChild(categoryContainer);
+        
+        this.filterStats = document.createElement('div');
+        this.filterStats.className = 'filter-stats';
+        this.filterStats.textContent = '当前显示 0 / 共 0 个标记点';
+        this.filterPanel.appendChild(this.filterStats);
+        
+        document.getElementById('app').appendChild(this.filterPanel);
+    }
+
+    initCategories(categories) {
+        const container = document.getElementById('filter-categories');
+        container.innerHTML = '';
+        this.categoryCheckboxes = {};
+        this.selectedCategories = categories.map(c => c.name);
+        
+        categories.forEach(category => {
+            const item = document.createElement('div');
+            item.className = 'filter-category-item';
+            
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'filter-checkbox';
+            checkbox.id = `category-${category.name}`;
+            checkbox.checked = true;
+            checkbox.dataset.category = category.name;
+            
+            checkbox.addEventListener('change', () => {
+                this.updateSelectedCategories();
+                this.emit('categoryFilterChange', this.selectedCategories);
+            });
+            
+            const colorDot = document.createElement('span');
+            colorDot.className = 'filter-color-dot';
+            const r = Math.round(category.color[0] * 255);
+            const g = Math.round(category.color[1] * 255);
+            const b = Math.round(category.color[2] * 255);
+            colorDot.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+            
+            const label = document.createElement('label');
+            label.className = 'filter-category-label';
+            label.textContent = `${category.name} (${category.count})`;
+            label.setAttribute('for', `category-${category.name}`);
+            
+            item.appendChild(checkbox);
+            item.appendChild(colorDot);
+            item.appendChild(label);
+            container.appendChild(item);
+            
+            this.categoryCheckboxes[category.name] = checkbox;
+        });
+    }
+
+    updateSelectedCategories() {
+        this.selectedCategories = [];
+        Object.keys(this.categoryCheckboxes).forEach(name => {
+            if (this.categoryCheckboxes[name].checked) {
+                this.selectedCategories.push(name);
+            }
+        });
+    }
+
+    setCategoryChecked(categoryName, checked) {
+        if (this.categoryCheckboxes[categoryName]) {
+            this.categoryCheckboxes[categoryName].checked = checked;
+            this.updateSelectedCategories();
+        }
+    }
+
+    selectAllCategories() {
+        Object.keys(this.categoryCheckboxes).forEach(name => {
+            this.categoryCheckboxes[name].checked = true;
+        });
+        this.updateSelectedCategories();
+    }
+
+    deselectAllCategories() {
+        Object.keys(this.categoryCheckboxes).forEach(name => {
+            this.categoryCheckboxes[name].checked = false;
+        });
+        this.updateSelectedCategories();
+    }
+
+    updateFilterStats(visible, total) {
+        this.filterStats.textContent = `当前显示 ${visible} / 共 ${total} 个标记点`;
+    }
+
+    getFilterSearchValue() {
+        return this.filterSearchInput.value;
     }
 
     bindEvents() {
