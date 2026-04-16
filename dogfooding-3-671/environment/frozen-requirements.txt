@@ -1,0 +1,3 @@
+# Python dependencies (for this project we use Node.js)
+# This file is intentionally left with basic web serving dependencies
+http-server==14.1.1
