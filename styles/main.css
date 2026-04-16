@@ -252,3 +252,106 @@ body {
 ::-webkit-scrollbar-thumb:hover {
     background: rgba(100, 150, 255, 0.6);
 }
+
+.filter-section {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid rgba(100, 150, 255, 0.2);
+}
+
+.filter-stats {
+    font-size: 12px;
+    color: #aac;
+    margin-bottom: 12px;
+}
+
+.filter-stats span {
+    color: #6af;
+    font-weight: bold;
+}
+
+.filter-buttons {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.filter-btn {
+    flex: 1;
+    padding: 6px 12px;
+    border: 1px solid rgba(100, 150, 255, 0.3);
+    border-radius: 4px;
+    background: rgba(100, 150, 255, 0.1);
+    color: #6af;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.filter-btn:hover {
+    background: rgba(100, 150, 255, 0.2);
+    border-color: rgba(100, 150, 255, 0.5);
+}
+
+.filter-search {
+    margin-bottom: 12px;
+}
+
+.filter-search input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid rgba(100, 150, 255, 0.3);
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    color: #fff;
+    font-size: 12px;
+    outline: none;
+}
+
+.filter-search input:focus {
+    border-color: #6af;
+}
+
+.filter-search input::placeholder {
+    color: rgba(170, 170, 204, 0.5);
+}
+
+.category-list {
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+.category-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.category-item:hover {
+    background: rgba(100, 150, 255, 0.1);
+}
+
+.category-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: #6af;
+}
+
+.category-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.category-item label {
+    font-size: 12px;
+    color: #fff;
+    cursor: pointer;
+    flex: 1;
+}

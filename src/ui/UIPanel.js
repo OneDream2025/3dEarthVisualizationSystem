@@ -49,6 +49,10 @@ export class UIPanel extends EventEmitter {
         this.markerLat = document.getElementById('marker-lat');
         this.markerDesc = document.getElementById('marker-desc');
         
+        this.filterCategories = new Set();
+        this.filterKeyword = '';
+        this.categoryColors = {};
+        
         this.init();
     }
 
@@ -175,5 +179,108 @@ export class UIPanel extends EventEmitter {
 
     setAutoRotateEnabled(enabled) {
         this.autoRotateToggle.checked = enabled;
+    }
+
+    initMarkerFilterPanel(categories, categoryColors) {
+        this.categoryColors = categoryColors;
+        categories.forEach(cat => this.filterCategories.add(cat));
+        
+        const filterSection = document.createElement('div');
+        filterSection.className = 'filter-section';
+        filterSection.innerHTML = `
+            <h3>标记点筛选</h3>
+            <div class="filter-stats">当前显示 <span id="filter-visible-count">${categories.length}</span> / 共 <span id="filter-total-count">${categories.length}</span> 个标记点</div>
+            <div class="filter-buttons">
+                <button class="filter-btn" id="show-all-btn">显示全部</button>
+                <button class="filter-btn" id="hide-all-btn">隐藏全部</button>
+            </div>
+            <div class="filter-search">
+                <input type="text" id="marker-search-input" placeholder="搜索城市名称...">
+            </div>
+            <div class="category-list" id="category-list">
+            </div>
+        `;
+        
+        this.controlPanel.appendChild(filterSection);
+        
+        this.filterStatsVisible = document.getElementById('filter-visible-count');
+        this.filterStatsTotal = document.getElementById('filter-total-count');
+        this.showAllBtn = document.getElementById('show-all-btn');
+        this.hideAllBtn = document.getElementById('hide-all-btn');
+        this.markerSearchInput = document.getElementById('marker-search-input');
+        this.categoryList = document.getElementById('category-list');
+        
+        this.renderCategoryList(categories);
+        this.bindFilterEvents();
+        this.emitFilterChange();
+    }
+
+    renderCategoryList(categories) {
+        categories.forEach(category => {
+            const color = this.categoryColors[category];
+            const colorStyle = `rgb(${Math.round(color[0] * 255)}, ${Math.round(color[1] * 255)}, ${Math.round(color[2] * 255)})`;
+            
+            const item = document.createElement('div');
+            item.className = 'category-item';
+            item.innerHTML = `
+                <input type="checkbox" id="cat-${category}" value="${category}" checked>
+                <span class="category-dot" style="background: ${colorStyle}"></span>
+                <label for="cat-${category}">${category}</label>
+            `;
+            this.categoryList.appendChild(item);
+        });
+    }
+
+    bindFilterEvents() {
+        this.showAllBtn.addEventListener('click', () => {
+            const checkboxes = this.categoryList.querySelectorAll('input[type="checkbox"]');
+            checkboxes.forEach(cb => {
+                cb.checked = true;
+                this.filterCategories.add(cb.value);
+            });
+            this.emitFilterChange();
+        });
+
+        this.hideAllBtn.addEventListener('click', () => {
+            const checkboxes = this.categoryList.querySelectorAll('input[type="checkbox"]');
+            checkboxes.forEach(cb => {
+                cb.checked = false;
+                this.filterCategories.delete(cb.value);
+            });
+            this.emitFilterChange();
+        });
+
+        this.categoryList.addEventListener('change', (e) => {
+            if (e.target.type === 'checkbox') {
+                if (e.target.checked) {
+                    this.filterCategories.add(e.target.value);
+                } else {
+                    this.filterCategories.delete(e.target.value);
+                }
+                this.emitFilterChange();
+            }
+        });
+
+        this.markerSearchInput.addEventListener('input', (e) => {
+            this.filterKeyword = e.target.value.trim();
+            this.emitFilterChange();
+        });
+    }
+
+    emitFilterChange() {
+        const categories = Array.from(this.filterCategories);
+        this.emit('markerFilterChange', {
+            categories: categories,
+            keyword: this.filterKeyword
+        });
+    }
+
+    updateMarkerStats({ visible, total }) {
+        if (this.filterStatsVisible) {
+            this.filterStatsVisible.textContent = visible;
+        }
+        if (this.filterStatsTotal) {
+            this.filterStatsTotal.textContent = total;
+        }
     }
 }
