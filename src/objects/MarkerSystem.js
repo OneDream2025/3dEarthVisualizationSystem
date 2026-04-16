@@ -13,9 +13,14 @@ export class MarkerPoint {
         this.lon = options.lon || 0;
         this.name = options.name || '';
         this.description = options.description || '';
+        this.category = options.category || '默认';
         this.color = options.color || [1, 0.3, 0.3, 1];
         this.size = options.size || 10;
         this.data = options.data || null;
+        
+        this.visible = true;
+        this.alpha = 1.0;
+        this.targetAlpha = 1.0;
         
         this.position = latLonToVector3(this.lat, this.lon, EARTH_RADIUS);
     }
@@ -44,6 +49,9 @@ export class MarkerSystem extends EventEmitter {
         this.maxMarkers = 1000;
         this.vertexData = new Float32Array(this.maxMarkers * 10);
         this.markerCount = 0;
+        
+        this.filterCategories = [];
+        this.filterKeyword = '';
         
         this.init();
     }
@@ -112,7 +120,7 @@ export class MarkerSystem extends EventEmitter {
             this.vertexData[offset + 5] = marker.color[0];
             this.vertexData[offset + 6] = marker.color[1];
             this.vertexData[offset + 7] = marker.color[2];
-            this.vertexData[offset + 8] = marker.color[3];
+            this.vertexData[offset + 8] = marker.color[3] * marker.alpha;
             this.vertexData[offset + 9] = marker.size;
         }
         
@@ -205,6 +213,8 @@ export class MarkerSystem extends EventEmitter {
         
         for (let i = 0; i < this.markers.length; i++) {
             const marker = this.markers[i];
+            
+            if (marker.alpha < 0.5) continue;
             const screenPos = this.worldToScreen(
                 marker.position,
                 viewMatrix,
@@ -243,6 +253,59 @@ export class MarkerSystem extends EventEmitter {
             x: (px / pw + 1) * width / 2,
             y: (1 - py / pw) * height / 2
         };
+    }
+
+    setFilter({ categories = null, keyword = '' } = {}) {
+        if (categories !== null) {
+            this.filterCategories = categories;
+        }
+        this.filterKeyword = keyword.toLowerCase();
+        
+        this.markers.forEach(marker => {
+            const categoryMatch = this.filterCategories.includes(marker.category);
+            const keywordMatch = !this.filterKeyword || 
+                                 marker.name.toLowerCase().includes(this.filterKeyword);
+            
+            marker.targetAlpha = (categoryMatch && keywordMatch) ? 1.0 : 0.0;
+        });
+        
+        this.emit('filterChanged', this.getFilterStats());
+    }
+
+    update(deltaTime) {
+        const transitionSpeed = 5.0;
+        let needsUpdate = false;
+        
+        this.markers.forEach(marker => {
+            const alphaDiff = marker.targetAlpha - marker.alpha;
+            if (Math.abs(alphaDiff) > 0.001) {
+                marker.alpha += alphaDiff * transitionSpeed * deltaTime;
+                needsUpdate = true;
+            } else {
+                marker.alpha = marker.targetAlpha;
+            }
+        });
+        
+        if (needsUpdate) {
+            this.updateBufferData();
+        }
+    }
+
+    getFilterStats() {
+        const visible = this.markers.filter(m => m.targetAlpha > 0.5).length;
+        const total = this.markers.length;
+        return { visible, total };
+    }
+
+    getCategories() {
+        const categories = new Set();
+        this.markers.forEach(m => categories.add(m.category));
+        return Array.from(categories).sort();
+    }
+
+    getCategoryColor(category) {
+        const marker = this.markers.find(m => m.category === category);
+        return marker ? marker.color : [0.5, 0.5, 0.5, 1];
     }
 
     setMarkerColor(id, color) {
