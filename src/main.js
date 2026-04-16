@@ -100,6 +100,18 @@ class EarthVisualizationApp {
             this.interactionController.flyTo(lat, lon, 1500);
         });
         
+        this.uiPanel.on('markerFilterChange', ({ categories }) => {
+            this.markerSystem.setFilter({ categories });
+        });
+        
+        this.uiPanel.on('markerFilterKeywordChange', (keyword) => {
+            this.markerSystem.setFilter({ keyword });
+        });
+        
+        this.markerSystem.on('filterChanged', ({ visibleCount, totalCount }) => {
+            this.uiPanel.updateMarkerStats(visibleCount, totalCount);
+        });
+        
         this.interactionController.on('markerHover', ({ marker, x, y }) => {
             this.uiPanel.showTooltip(marker.name || `标记点 (${marker.lat.toFixed(2)}, ${marker.lon.toFixed(2)})`, x, y);
         });
@@ -115,16 +127,16 @@ class EarthVisualizationApp {
 
     addSampleData() {
         const cities = [
-            { name: '北京', lat: 39.9042, lon: 116.4074, color: [1, 0.3, 0.3, 1] },
-            { name: '上海', lat: 31.2304, lon: 121.4737, color: [1, 0.5, 0.3, 1] },
-            { name: '广州', lat: 23.1291, lon: 113.2644, color: [1, 0.7, 0.3, 1] },
-            { name: '纽约', lat: 40.7128, lon: -74.0060, color: [0.3, 0.7, 1, 1] },
-            { name: '伦敦', lat: 51.5074, lon: -0.1278, color: [0.3, 1, 0.5, 1] },
-            { name: '东京', lat: 35.6762, lon: 139.6503, color: [1, 0.3, 0.7, 1] },
-            { name: '悉尼', lat: -33.8688, lon: 151.2093, color: [0.7, 0.3, 1, 1] },
-            { name: '迪拜', lat: 25.2048, lon: 55.2708, color: [1, 0.8, 0.3, 1] },
-            { name: '新加坡', lat: 1.3521, lon: 103.8198, color: [0.3, 1, 0.8, 1] },
-            { name: '巴黎', lat: 48.8566, lon: 2.3522, color: [0.8, 0.3, 0.3, 1] }
+            { name: '北京', lat: 39.9042, lon: 116.4074, color: [1, 0.3, 0.3, 1], category: '亚洲' },
+            { name: '上海', lat: 31.2304, lon: 121.4737, color: [1, 0.5, 0.3, 1], category: '亚洲' },
+            { name: '广州', lat: 23.1291, lon: 113.2644, color: [1, 0.7, 0.3, 1], category: '亚洲' },
+            { name: '纽约', lat: 40.7128, lon: -74.0060, color: [0.3, 0.7, 1, 1], category: '美洲' },
+            { name: '伦敦', lat: 51.5074, lon: -0.1278, color: [0.3, 1, 0.5, 1], category: '欧洲' },
+            { name: '东京', lat: 35.6762, lon: 139.6503, color: [1, 0.3, 0.7, 1], category: '亚洲' },
+            { name: '悉尼', lat: -33.8688, lon: 151.2093, color: [0.7, 0.3, 1, 1], category: '大洋洲' },
+            { name: '迪拜', lat: 25.2048, lon: 55.2708, color: [1, 0.8, 0.3, 1], category: '亚洲' },
+            { name: '新加坡', lat: 1.3521, lon: 103.8198, color: [0.3, 1, 0.8, 1], category: '亚洲' },
+            { name: '巴黎', lat: 48.8566, lon: 2.3522, color: [0.8, 0.3, 0.3, 1], category: '欧洲' }
         ];
         
         cities.forEach(city => {
@@ -134,9 +146,14 @@ class EarthVisualizationApp {
                 lon: city.lon,
                 color: city.color,
                 size: 12,
+                category: city.category,
                 description: `${city.name}是一个重要的国际城市`
             });
         });
+        
+        const categories = this.markerSystem.getAllCategories();
+        this.uiPanel.updateCategoryList(categories);
+        this.uiPanel.updateMarkerStats(this.markerSystem.getVisibleCount(), this.markerSystem.markers.length);
         
         this.flyLineSystem.addFlyLine({
             startLat: 39.9042, startLon: 116.4074,
@@ -217,6 +234,7 @@ class EarthVisualizationApp {
     update(deltaTime) {
         this.camera.update();
         this.earth.update(deltaTime);
+        this.markerSystem.updateAlphaAnimation();
     }
 
     render() {
