@@ -15,9 +15,14 @@ export class MarkerPoint {
         this.description = options.description || '';
         this.color = options.color || [1, 0.3, 0.3, 1];
         this.size = options.size || 10;
+        this.category = options.category || '默认';
         this.data = options.data || null;
         
         this.position = latLonToVector3(this.lat, this.lon, EARTH_RADIUS);
+        
+        this.visible = true;
+        this.alpha = 1.0;
+        this.targetAlpha = 1.0;
     }
 
     setPosition(lat, lon) {
@@ -44,6 +49,13 @@ export class MarkerSystem extends EventEmitter {
         this.maxMarkers = 1000;
         this.vertexData = new Float32Array(this.maxMarkers * 10);
         this.markerCount = 0;
+        
+        this.filter = {
+            categories: [],
+            keyword: ''
+        };
+        
+        this.alphaAnimationSpeed = 0.15;
         
         this.init();
     }
@@ -112,13 +124,86 @@ export class MarkerSystem extends EventEmitter {
             this.vertexData[offset + 5] = marker.color[0];
             this.vertexData[offset + 6] = marker.color[1];
             this.vertexData[offset + 7] = marker.color[2];
-            this.vertexData[offset + 8] = marker.color[3];
+            this.vertexData[offset + 8] = marker.color[3] * marker.alpha;
             this.vertexData[offset + 9] = marker.size;
         }
         
         const gl = this.gl;
         gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.vertex);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertexData.subarray(0, this.markerCount * 10));
+    }
+
+    setFilter(options = {}) {
+        const { categories, keyword } = options;
+        
+        if (categories !== undefined) {
+            this.filter.categories = categories;
+        }
+        if (keyword !== undefined) {
+            this.filter.keyword = keyword;
+        }
+        
+        this.applyFilter();
+        this.emit('filterChanged', { 
+            visibleCount: this.getVisibleCount(), 
+            totalCount: this.markers.length 
+        });
+    }
+
+    applyFilter() {
+        const hasCategoryFilter = this.filter.categories && this.filter.categories.length > 0;
+        const hasKeywordFilter = this.filter.keyword && this.filter.keyword.trim() !== '';
+        const keyword = hasKeywordFilter ? this.filter.keyword.toLowerCase() : '';
+        
+        this.markers.forEach(marker => {
+            let shouldBeVisible = true;
+            
+            if (hasCategoryFilter) {
+                shouldBeVisible = this.filter.categories.includes(marker.category);
+            }
+            
+            if (shouldBeVisible && hasKeywordFilter) {
+                shouldBeVisible = marker.name.toLowerCase().includes(keyword);
+            }
+            
+            marker.visible = shouldBeVisible;
+            marker.targetAlpha = shouldBeVisible ? 1.0 : 0.0;
+        });
+    }
+
+    updateAlphaAnimation() {
+        let needsUpdate = false;
+        
+        this.markers.forEach(marker => {
+            if (Math.abs(marker.alpha - marker.targetAlpha) > 0.01) {
+                marker.alpha += (marker.targetAlpha - marker.alpha) * this.alphaAnimationSpeed;
+                needsUpdate = true;
+            } else {
+                marker.alpha = marker.targetAlpha;
+            }
+        });
+        
+        if (needsUpdate) {
+            this.updateBufferData();
+        }
+    }
+
+    getVisibleCount() {
+        return this.markers.filter(m => m.visible).length;
+    }
+
+    getAllCategories() {
+        const categories = new Map();
+        this.markers.forEach(marker => {
+            if (!categories.has(marker.category)) {
+                categories.set(marker.category, marker.color);
+            }
+        });
+        return Array.from(categories.entries()).map(([name, color]) => ({ name, color }));
+    }
+
+    getAllMarkers() {
+        return this.markers;
     }
 
     render(viewMatrix, projectionMatrix, cameraPosition) {

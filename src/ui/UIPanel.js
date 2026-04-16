@@ -49,11 +49,125 @@ export class UIPanel extends EventEmitter {
         this.markerLat = document.getElementById('marker-lat');
         this.markerDesc = document.getElementById('marker-desc');
         
+        this.markerFilterPanel = null;
+        this.categoryCheckboxes = [];
+        this.markerFilterSearch = null;
+        this.markerStats = null;
+        this.selectAllBtn = null;
+        this.deselectAllBtn = null;
+        
         this.init();
     }
 
     init() {
         this.bindEvents();
+        this.createMarkerFilterPanel();
+    }
+
+    createMarkerFilterPanel() {
+        this.markerFilterPanel = document.createElement('div');
+        this.markerFilterPanel.className = 'panel';
+        this.markerFilterPanel.id = 'marker-filter-panel';
+        
+        const title = document.createElement('h3');
+        title.textContent = '标记点筛选';
+        this.markerFilterPanel.appendChild(title);
+        
+        const searchContainer = document.createElement('div');
+        searchContainer.className = 'marker-filter-search-container';
+        
+        this.markerFilterSearch = document.createElement('input');
+        this.markerFilterSearch.type = 'text';
+        this.markerFilterSearch.className = 'marker-filter-search';
+        this.markerFilterSearch.placeholder = '搜索城市名称...';
+        this.markerFilterSearch.addEventListener('input', (e) => {
+            this.emit('markerFilterKeywordChange', e.target.value);
+        });
+        searchContainer.appendChild(this.markerFilterSearch);
+        this.markerFilterPanel.appendChild(searchContainer);
+        
+        const buttonGroup = document.createElement('div');
+        buttonGroup.className = 'marker-filter-buttons';
+        
+        this.selectAllBtn = document.createElement('button');
+        this.selectAllBtn.className = 'filter-btn';
+        this.selectAllBtn.textContent = '显示全部';
+        this.selectAllBtn.addEventListener('click', () => {
+            this.categoryCheckboxes.forEach(cb => cb.checked = true);
+            this.emitMarkerFilterChange();
+        });
+        buttonGroup.appendChild(this.selectAllBtn);
+        
+        this.deselectAllBtn = document.createElement('button');
+        this.deselectAllBtn.className = 'filter-btn';
+        this.deselectAllBtn.textContent = '隐藏全部';
+        this.deselectAllBtn.addEventListener('click', () => {
+            this.categoryCheckboxes.forEach(cb => cb.checked = false);
+            this.emitMarkerFilterChange();
+        });
+        buttonGroup.appendChild(this.deselectAllBtn);
+        
+        this.markerFilterPanel.appendChild(buttonGroup);
+        
+        const categoryList = document.createElement('div');
+        categoryList.className = 'category-list';
+        categoryList.id = 'category-list';
+        this.markerFilterPanel.appendChild(categoryList);
+        
+        this.markerStats = document.createElement('div');
+        this.markerStats.className = 'marker-stats';
+        this.markerStats.textContent = '当前显示 0 / 0 个标记点';
+        this.markerFilterPanel.appendChild(this.markerStats);
+        
+        document.getElementById('app').appendChild(this.markerFilterPanel);
+    }
+
+    emitMarkerFilterChange() {
+        const selectedCategories = this.categoryCheckboxes
+            .filter(cb => cb.checked)
+            .map(cb => cb.dataset.category);
+        this.emit('markerFilterChange', { categories: selectedCategories });
+    }
+
+    updateCategoryList(categories) {
+        const categoryList = document.getElementById('category-list');
+        if (!categoryList) return;
+        
+        categoryList.innerHTML = '';
+        this.categoryCheckboxes = [];
+        
+        categories.forEach(({ name, color }) => {
+            const item = document.createElement('div');
+            item.className = 'category-item';
+            
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'category-checkbox';
+            checkbox.dataset.category = name;
+            checkbox.checked = true;
+            checkbox.addEventListener('change', () => this.emitMarkerFilterChange());
+            
+            const colorDot = document.createElement('span');
+            colorDot.className = 'category-color';
+            colorDot.style.backgroundColor = `rgb(${Math.round(color[0] * 255)}, ${Math.round(color[1] * 255)}, ${Math.round(color[2] * 255)})`;
+            
+            const label = document.createElement('span');
+            label.className = 'category-label';
+            label.textContent = name;
+            
+            item.appendChild(checkbox);
+            item.appendChild(colorDot);
+            item.appendChild(label);
+            categoryList.appendChild(item);
+            
+            this.categoryCheckboxes.push(checkbox);
+        });
+    }
+
+    updateMarkerStats(visibleCount, totalCount) {
+        if (this.markerStats) {
+            this.markerStats.textContent = `当前显示 ${visibleCount} / ${totalCount} 个标记点`;
+        }
     }
 
     bindEvents() {
