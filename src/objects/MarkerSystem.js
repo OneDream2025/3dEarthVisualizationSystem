@@ -15,7 +15,13 @@ export class MarkerPoint {
         this.description = options.description || '';
         this.color = options.color || [1, 0.3, 0.3, 1];
         this.size = options.size || 10;
+        this.category = options.category || '其他';
         this.data = options.data || null;
+        
+        this.visible = true;
+        this.alpha = 1.0;
+        this.targetAlpha = 1.0;
+        this.originalColor = [...this.color];
         
         this.position = latLonToVector3(this.lat, this.lon, EARTH_RADIUS);
     }
@@ -28,6 +34,31 @@ export class MarkerPoint {
 
     setColor(r, g, b, a = 1) {
         this.color = [r, g, b, a];
+        this.originalColor = [r, g, b, a];
+    }
+
+    setVisibility(visible, animate = true) {
+        this.visible = visible;
+        this.targetAlpha = visible ? 1.0 : 0.0;
+        if (!animate) {
+            this.alpha = this.targetAlpha;
+            this.updateColorAlpha();
+        }
+    }
+
+    updateAlpha(deltaTime) {
+        const speed = 5.0;
+        if (Math.abs(this.alpha - this.targetAlpha) > 0.01) {
+            this.alpha += (this.targetAlpha - this.alpha) * speed * deltaTime;
+            this.updateColorAlpha();
+        } else {
+            this.alpha = this.targetAlpha;
+            this.updateColorAlpha();
+        }
+    }
+
+    updateColorAlpha() {
+        this.color[3] = this.originalColor[3] * this.alpha;
     }
 }
 
@@ -44,6 +75,10 @@ export class MarkerSystem extends EventEmitter {
         this.maxMarkers = 1000;
         this.vertexData = new Float32Array(this.maxMarkers * 10);
         this.markerCount = 0;
+        
+        this.categoryFilter = [];
+        this.searchKeyword = '';
+        this.categories = new Map();
         
         this.init();
     }
@@ -73,6 +108,18 @@ export class MarkerSystem extends EventEmitter {
         
         const marker = new MarkerPoint(options);
         this.markers.push(marker);
+        
+        if (marker.category) {
+            if (!this.categories.has(marker.category)) {
+                this.categories.set(marker.category, {
+                    name: marker.category,
+                    color: marker.color.slice(0, 3),
+                    count: 0
+                });
+            }
+            this.categories.get(marker.category).count++;
+        }
+        
         this.updateBufferData();
         
         this.emit('markerAdded', marker);
@@ -121,10 +168,127 @@ export class MarkerSystem extends EventEmitter {
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertexData.subarray(0, this.markerCount * 10));
     }
 
+    setFilter(categories = [], keyword = '') {
+        this.categoryFilter = categories;
+        this.searchKeyword = keyword.toLowerCase().trim();
+        
+        this.applyFilter();
+    }
+
+    applyFilter() {
+        let visibleCount = 0;
+        
+        this.markers.forEach(marker => {
+            let shouldShow = true;
+            
+            if (this.categoryFilter.length > 0) {
+                shouldShow = this.categoryFilter.includes(marker.category);
+            }
+            
+            if (shouldShow && this.searchKeyword) {
+                shouldShow = marker.name.toLowerCase().includes(this.searchKeyword);
+            }
+            
+            marker.setVisibility(shouldShow);
+            
+            if (shouldShow) {
+                visibleCount++;
+            }
+        });
+        
+        this.emit('filterChanged', {
+            total: this.markers.length,
+            visible: visibleCount
+        });
+    }
+
+    setCategoryFilter(categories) {
+        this.categoryFilter = categories || [];
+        this.applyFilter();
+    }
+
+    setSearchKeyword(keyword) {
+        this.searchKeyword = (keyword || '').toLowerCase().trim();
+        this.applyFilter();
+    }
+
+    showAll() {
+        this.categoryFilter = [];
+        this.searchKeyword = '';
+        this.markers.forEach(marker => {
+            marker.setVisibility(true);
+        });
+        this.emit('filterChanged', {
+            total: this.markers.length,
+            visible: this.markers.length
+        });
+    }
+
+    hideAll() {
+        this.categoryFilter = [];
+        this.searchKeyword = '';
+        this.markers.forEach(marker => {
+            marker.setVisibility(false);
+        });
+        this.emit('filterChanged', {
+            total: this.markers.length,
+            visible: 0
+        });
+    }
+
+    getCategories() {
+        return Array.from(this.categories.values());
+    }
+
+    getFilterStats() {
+        const visible = this.markers.filter(m => m.visible).length;
+        return {
+            total: this.markers.length,
+            visible: visible
+        };
+    }
+
+    update(deltaTime) {
+        let needsUpdate = false;
+        
+        this.markers.forEach(marker => {
+            const prevAlpha = marker.alpha;
+            marker.updateAlpha(deltaTime);
+            if (Math.abs(prevAlpha - marker.alpha) > 0.001) {
+                needsUpdate = true;
+            }
+        });
+        
+        if (needsUpdate) {
+            this.updateBufferData();
+        }
+    }
+
     render(viewMatrix, projectionMatrix, cameraPosition) {
-        if (this.markerCount === 0) return;
+        const visibleMarkers = this.markers.filter(m => m.alpha > 0.01);
+        if (visibleMarkers.length === 0) return;
         
         const gl = this.gl;
+        
+        const tempVertexData = new Float32Array(visibleMarkers.length * 10);
+        for (let i = 0; i < visibleMarkers.length; i++) {
+            const marker = visibleMarkers[i];
+            const offset = i * 10;
+            
+            tempVertexData[offset + 0] = marker.position.x;
+            tempVertexData[offset + 1] = marker.position.y;
+            tempVertexData[offset + 2] = marker.position.z;
+            tempVertexData[offset + 3] = 0;
+            tempVertexData[offset + 4] = 0;
+            tempVertexData[offset + 5] = marker.color[0];
+            tempVertexData[offset + 6] = marker.color[1];
+            tempVertexData[offset + 7] = marker.color[2];
+            tempVertexData[offset + 8] = marker.color[3];
+            tempVertexData[offset + 9] = marker.size;
+        }
+        
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.vertex);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, tempVertexData);
         
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -148,8 +312,6 @@ export class MarkerSystem extends EventEmitter {
             cameraUp.x, cameraUp.y, cameraUp.z
         ]));
         
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.vertex);
-        
         const posLoc = this.program.getAttribute('aPosition');
         gl.enableVertexAttribArray(posLoc);
         gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 40, 0);
@@ -166,7 +328,7 @@ export class MarkerSystem extends EventEmitter {
         gl.enableVertexAttribArray(sizeLoc);
         gl.vertexAttribPointer(sizeLoc, 1, gl.FLOAT, false, 40, 36);
         
-        gl.drawArrays(gl.POINTS, 0, this.markerCount);
+        gl.drawArrays(gl.POINTS, 0, visibleMarkers.length);
         
         gl.depthMask(true);
         gl.disable(gl.BLEND);
